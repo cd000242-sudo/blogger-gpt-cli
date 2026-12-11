@@ -36,8 +36,8 @@ export interface ImageResult {
 //     "무료지만 자주 실패" → 신뢰성 backbone이 될 수 없다. 전부 공식 API 엔진으로 전환.
 //     레거시 'imagefx'/'flow' 값은 normalizeImageEngine 에서 'nanobanana2'로 graceful redirect.
 //     - nanobanana       = gemini-2.5-flash-image       (저비용 원조)
-//     - nanobanana2      = gemini-3.1-flash-image-preview (Pro 품질·Flash 가격, 현재 메인)
-//     - nanobananapro    = gemini-3-pro-image-preview    (Pro 모델, 비용 高)
+//     - nanobanana2      = gemini-nano-banana-2.1 (Pro 품질·Flash 가격, 현재 메인)
+//     - nanobananapro    = gemini-3-pro-image    (Pro 모델, 비용 高)
 //     - gptimage1        = OpenAI gpt-image-1
 //     - gptimage2        = OpenAI gpt-image-2 (덕테이프) — 신분증 인증 필수
 //     - gptimage25flare  = OpenAI gpt-image-2.5-flare (2026-09-08 출시, 기본 추천 — gpt-image-2 대비 품질↑·지연 50%↓)
@@ -45,6 +45,7 @@ export interface ImageResult {
 export const SUPPORTED_IMAGE_ENGINES = [
   'nanobanana',
   'nanobanana2',
+  'nanobanana3',
   'nanobananapro',
   'gptimage1',
   'gptimage2',
@@ -84,6 +85,9 @@ export function normalizeImageEngine(raw: string | undefined | null): ImageEngin
     // 나노바나나 별칭 — 정식 엔진으로 매핑
     'nanobanana-2': 'nanobanana2',
     'nano-banana-2': 'nanobanana2',
+    'nanobanana-3': 'nanobanana3',
+    'nano-banana-3': 'nanobanana3',
+    'gemini-nano-banana-3': 'nanobanana3',
     'nanobanana-pro': 'nanobananapro',
     'nano-banana-pro': 'nanobananapro',
     // GPT 이미지 별칭
@@ -449,6 +453,7 @@ const RELIABILITY_FALLBACK_ORDER: ImageEngine[] = [
 const TEXT_CAPABLE_IMAGE_ENGINES = new Set<string>([
   'nanobanana',
   'nanobanana2',
+  'nanobanana3',
   'nanobananapro',
   'dropshot',
   'dropshot-nanobanana-pro',
@@ -482,6 +487,7 @@ function engineKeyAvailable(engine: string, env: Record<string, string>): boolea
   switch (engine) {
     case 'nanobanana':
     case 'nanobanana2':
+    case 'nanobanana3':
     case 'nanobananapro':
       return getGeminiApiKey(env).length >= 10;
     case 'prodia':
@@ -1136,7 +1142,7 @@ async function _tryEngineInternal(
   //   기본값 인물 사진으로 채우고, 받은 게 문장이라 그걸 그리려 한 것이다.
   //   inferImagePrompt 의 섹션 이미지 지시에는 'Pure visual — text-free' 가 이미 들어 있다.
   const skipInference = engine === 'nanobanana' || engine === 'nanobanana2'
-    || engine === 'nanobananapro' || engine === 'gptimage2'
+    || engine === 'nanobanana3' || engine === 'nanobananapro' || engine === 'gptimage2'
     || engine === 'gptimage25flare' || engine === 'gptimage25sunburst' || engine === 'flow';
   if (!skipInference) {
     try {
@@ -1153,10 +1159,11 @@ async function _tryEngineInternal(
   switch (engine) {
     // ═══ 나노바나나 3종 (v3.5.88: 모델별 독립 케이스로 분리) ═══
     //   nanobanana    = gemini-2.5-flash-image        (저비용 원조)
-    //   nanobanana2   = gemini-3.1-flash-image-preview (Pro 품질·Flash 가격)
-    //   nanobananapro = gemini-3-pro-image-preview     (Pro 모델, 비용 高)
+    //   nanobanana2   = gemini-nano-banana-2.1 (Pro 품질·Flash 가격)
+    //   nanobananapro = gemini-3-pro-image     (Pro 모델, 비용 高)
     case 'nanobanana':
     case 'nanobanana2':
+    case 'nanobanana3':
     case 'nanobananapro': {
       const apiKey = getGeminiApiKey();
       if (!apiKey || apiKey.length < 10) {
@@ -1167,9 +1174,10 @@ async function _tryEngineInternal(
       const modelMap = {
         'nanobanana':    { id: 'gemini-2.5-flash-image' as const, label: 'Nano Banana (2.5 저비용)' },
         'nanobanana2':   { id: 'gemini-nano-banana-2.1' as const, label: 'Nano Banana 2.1' },
+        'nanobanana3':   { id: 'gemini-nano-banana-3' as const, label: 'Nano Banana 3' },
         'nanobananapro': { id: 'gemini-3-pro-image' as const,     label: 'Nano Banana Pro' },
       };
-      const m = modelMap[engine as 'nanobanana' | 'nanobanana2' | 'nanobananapro'];
+      const m = modelMap[engine as 'nanobanana' | 'nanobanana2' | 'nanobanana3' | 'nanobananapro'];
       let detail = '사유 미상';
       try {
         console.log(`[DISPATCH] 🍌 ${m.label} 시도... (${m.id})`);

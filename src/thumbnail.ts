@@ -63,7 +63,7 @@ export type NanoBananaProOptions = {
   //   'gemini-2.5-flash-image'         = 나노바나나 (저비용 원조)
   //   'gemini-nano-banana-2.1'         = 나노바나나 2.1 (2026-10-20 최신; 종료된 3.1-flash-image-preview 대체)
   //   'gemini-3-pro-image'             = 나노바나나 프로 (안정 ID; 종료된 3-pro-image-preview 대체)
-  modelId?: 'gemini-2.5-flash-image' | 'gemini-nano-banana-2.1' | 'gemini-3-pro-image';
+  modelId?: 'gemini-2.5-flash-image' | 'gemini-nano-banana-2.1' | 'gemini-nano-banana-3' | 'gemini-3-pro-image';
 };
 
 // 🚀 Prodia AI 옵션 (저렴하고 빠른 고품질 이미지 생성)
@@ -1721,7 +1721,7 @@ async function tryGeminiExperimentalImageGeneration(
   topic: string,
   apiKey: string,
   isThumbnail: boolean = false,
-  modelIdHint?: 'gemini-2.5-flash-image' | 'gemini-nano-banana-2.1' | 'gemini-3-pro-image',
+  modelIdHint?: 'gemini-2.5-flash-image' | 'gemini-nano-banana-2.1' | 'gemini-nano-banana-3' | 'gemini-3-pro-image',
   aspectRatio?: '1:1' | '16:9' | '9:16' | '4:3' | '3:4',
   noTextOverlay: boolean = false,
   referenceImages?: string[],
@@ -1733,6 +1733,7 @@ async function tryGeminiExperimentalImageGeneration(
   //   자동(미지정): 나노바나나2 → 나노바나나 폴백 체인 (기존 동작 유지)
   // [2026-10-20] preview ID 2종은 Google 모델 목록에서 사라졌다 → 최신 Nano Banana 2.1 · 안정 Pro ID 로.
   const MODEL_CATALOG: Record<string, { id: string; name: string }> = {
+    'gemini-nano-banana-3': { id: 'gemini-nano-banana-3', name: '나노바나나 3 (Nano Banana 3)' },
     'gemini-3-pro-image':     { id: 'gemini-3-pro-image',     name: '나노바나나 프로 (Gemini 3 Pro Image)' },
     'gemini-nano-banana-2.1': { id: 'gemini-nano-banana-2.1', name: '나노바나나 2.1 (Nano Banana 2.1)' },
     'gemini-2.5-flash-image': { id: 'gemini-2.5-flash-image', name: '나노바나나 (Gemini 2.5 Flash Image · 저비용)' },
@@ -1798,7 +1799,7 @@ Now generate a scene for "${topic}" — "${title}":`;
 
 CONTEXT: For Korean blog. All people must be Korean. This image must be 100% text-free — no titles, no captions, no signs, no labels, no watermarks.
 Style: Modern, vibrant, eye-catching, clean composition with no typography.`
-      : `5. TEXT OVERLAY: Include the title as stylish KOREAN text overlay
+      : `5. TEXT OVERLAY: Render this exact Korean title as a stylish overlay: ${JSON.stringify(title)}
 
 CONTEXT: For Korean blog. All people must be Korean. Use Korean text if any text appears.
 Style: Modern, vibrant, eye-catching, bold typography.`;
@@ -1881,7 +1882,7 @@ CRITICAL RULES:
             generationConfig: {
               responseModalities: ['image', 'text'] as any,
               temperature: 1.2,
-              imageConfig: { aspectRatio: ratio },
+              imageConfig: { aspectRatio: ratio, ...(modelInfo.id === 'gemini-nano-banana-3' ? { imageSize: '1K' } : {}) },
             } as any,
           });
 
@@ -1913,7 +1914,7 @@ CRITICAL RULES:
           }
 
           for (const part of candidate?.content?.parts || []) {
-            if ((part as any).inlineData) {
+            if (!(part as any).thought && (part as any).inlineData?.mimeType?.startsWith('image/')) {
               const imageData = (part as any).inlineData.data;
               const mimeType = (part as any).inlineData.mimeType || 'image/png';
               const dataUrl = `data:${mimeType};base64,${imageData}`;

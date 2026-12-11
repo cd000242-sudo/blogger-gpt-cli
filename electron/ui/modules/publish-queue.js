@@ -626,7 +626,8 @@ const QUEUE_LABELS = {
   },
   thumb: {
     nanobanana: '나노바나나',
-    nanobanana2: '나노바나나 2',
+    nanobanana3: '나노바나나 3',
+    nanobanana2: '나노바나나 2.1',
     nanobananapro: '나노바나나 Pro',
     'dropshot-nanobanana-pro': '리더스 무제한',
     'genspark-image': '젠스파크',
@@ -1527,7 +1528,8 @@ function buildModalHtml() {
                 <option value="codex-image">🐙 Codex 구독 이미지 (본인 ChatGPT 구독 · 추가 비용 0원)</option>
                 <option value="dropshot-nanobanana-pro">🍌 리더스 나노바나나 무제한</option>
                 <option value="genspark-image">✨ 젠스파크 AI 이미지 (본인 젠스파크 계정 · 무료 모델)</option>
-                <option value="nanobanana2">🍌 Nano Banana 2 (권장)</option>
+                <option value="nanobanana3">🍌 나노바나나 3 (최신 · Gemini API)</option>
+                <option value="nanobanana2">🍌 나노바나나 2.1 (Gemini API)</option>
                 <option value="nanobanana">🍌 Nano Banana</option>
                 <option value="nanobananapro">🍌 Nano Banana Pro (Gemini 3)</option>
                 <option value="gptimage1">🎯 GPT 이미지 1</option>
@@ -1550,7 +1552,8 @@ function buildModalHtml() {
                 <option value="codex-image">🐙 Codex 구독 이미지 (본인 ChatGPT 구독 · 추가 비용 0원)</option>
                 <option value="dropshot-nanobanana-pro">🍌 리더스 나노바나나 무제한</option>
                 <option value="genspark-image">✨ 젠스파크 AI 이미지 (본인 젠스파크 계정 · 무료 모델)</option>
-                <option value="nanobanana2">🍌 Nano Banana 2</option>
+                <option value="nanobanana3">🍌 나노바나나 3 (최신 · Gemini API)</option>
+                <option value="nanobanana2">🍌 나노바나나 2.1 (Gemini API)</option>
                 <option value="nanobanana">🍌 Nano Banana</option>
                 <option value="nanobananapro">🍌 Nano Banana Pro</option>
                 <option value="gptimage1">🎯 GPT 이미지 1</option>
@@ -1817,7 +1820,8 @@ function buildItemRow(item, idx) {
         <option value="codex-image" ${(!item.thumb || item.thumb === 'codex-image') ? 'selected' : ''}>Codex 구독 이미지</option>
         <option value="dropshot-nanobanana-pro" ${item.thumb === 'dropshot-nanobanana-pro' ? 'selected' : ''}>리더스 무제한</option>
         <option value="genspark-image" ${item.thumb === 'genspark-image' ? 'selected' : ''}>젠스파크 AI 이미지</option>
-        <option value="nanobanana2" ${item.thumb === 'nanobanana2' ? 'selected' : ''}>Nano Banana 2</option>
+        <option value="nanobanana3" ${item.thumb === 'nanobanana3' ? 'selected' : ''}>🍌 나노바나나 3 (최신 · Gemini API)</option>
+        <option value="nanobanana2" ${item.thumb === 'nanobanana2' ? 'selected' : ''}>🍌 나노바나나 2.1 (Gemini API)</option>
         <option value="nanobanana" ${item.thumb === 'nanobanana' ? 'selected' : ''}>Nano Banana</option>
         <option value="nanobananapro" ${item.thumb === 'nanobananapro' ? 'selected' : ''}>Nano Banana Pro</option>
         <option value="gptimage1" ${item.thumb === 'gptimage1' ? 'selected' : ''}>GPT 이미지 1</option>
@@ -1838,7 +1842,8 @@ function buildItemRow(item, idx) {
         <option value="codex-image" ${(!item.h2ImageSource || item.h2ImageSource === 'codex-image') ? 'selected' : ''}>Codex 구독 이미지</option>
         <option value="dropshot-nanobanana-pro" ${item.h2ImageSource === 'dropshot-nanobanana-pro' ? 'selected' : ''}>리더스 무제한</option>
         <option value="genspark-image" ${item.h2ImageSource === 'genspark-image' ? 'selected' : ''}>젠스파크 AI 이미지</option>
-        <option value="nanobanana2" ${item.h2ImageSource === 'nanobanana2' ? 'selected' : ''}>Nano Banana 2</option>
+        <option value="nanobanana3" ${item.h2ImageSource === 'nanobanana3' ? 'selected' : ''}>🍌 나노바나나 3 (최신 · Gemini API)</option>
+        <option value="nanobanana2" ${item.h2ImageSource === 'nanobanana2' ? 'selected' : ''}>🍌 나노바나나 2.1 (Gemini API)</option>
         <option value="nanobanana" ${item.h2ImageSource === 'nanobanana' ? 'selected' : ''}>Nano Banana</option>
         <option value="nanobananapro" ${item.h2ImageSource === 'nanobananapro' ? 'selected' : ''}>Nano Banana Pro</option>
         <option value="gptimage1" ${item.h2ImageSource === 'gptimage1' ? 'selected' : ''}>GPT 이미지 1</option>

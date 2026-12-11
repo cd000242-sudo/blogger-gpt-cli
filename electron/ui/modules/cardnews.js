@@ -13,6 +13,7 @@ const ENGINES = [
   { value: 'gptimage25sunburst', label: 'GPT 이미지 2.5 선버스트', note: '프리미엄 · 편집 정밀 · 느림 · 장당 과금(2의 2배)' },
   { value: 'gptimage2', label: 'GPT 이미지 2 (덕테이프)', note: '글자 렌더링 최상 · 장당 과금' },
   { value: 'dropshot-nanobanana-pro', label: 'dropshot 나노바나나 프로 무제한', note: '비용 0 · 장당 30~60초 · 보드 무제한 토글 ON 필요' },
+  { value: 'nanobanana3', label: '나노바나나 3', note: 'Nano Banana 3 · 빠름 · 장당 과금' },
   { value: 'nanobanana2', label: '나노바나나2', note: 'Gemini 3.1 Flash · 빠름 · 장당 과금' },
   { value: 'nanobananapro', label: '나노바나나 프로', note: 'Gemini 3 Pro · 품질 최상 · 비용 높음' },
   { value: 'gptimage1', label: 'GPT 이미지 1', note: '구형 · 장당 과금' },

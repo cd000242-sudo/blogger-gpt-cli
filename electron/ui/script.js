@@ -1410,6 +1410,7 @@ window.checkEnvironmentVariables = checkEnvironmentVariables;
  *   폴백이 아니었다. **저장이 안 됐던 것**이다.
  *   실측 로그: 앱이 15:40:33 에 새로 켜지고 15:41:19 에 발행 → 원본: nanobanana2.
  *   이 select 는 어디에도 저장되지 않아서, 앱을 껐다 켜면
+ *   HTML 기본값(<option value="nanobanana3">)으로 조용히 돌아갔다.
  *   HTML 기본값(<option value="nanobanana2" selected>)으로 조용히 돌아갔다.
  *   그 결과 빌링이 없는 nanobanana2 로 8장 연속 실패하고 100초를 버렸다.
  */
@@ -1495,6 +1496,7 @@ function handleH2ImageSourceChange() {
           break;
         case 'text':
         case 'nanobanana':
+        case 'nanobanana3':
         case 'nanobanana2':
         case 'nanobananapro':
           label.style.background = 'rgba(16, 185, 129, 0.2)';
@@ -1962,7 +1964,7 @@ const BATCH_IMAGE_ENGINE_COST = {
   'dropshot-nanobanana-pro': 0,
   'genspark-image': 0,
   'codex-image': 0, // v3.8.768: 본인 ChatGPT 구독 — 이미지당 추가 비용 없음
-  'nanobanana': 52, 'nanobanana2': 90, 'nanobananapro': 178,
+  'nanobanana': 52, 'nanobanana3': 45, 'nanobanana2': 45, 'nanobananapro': 178,
   'gptimage1-low': 15, 'gptimage1-medium': 56, 'gptimage1-high': 222,
   'gptimage2-low': 15, 'gptimage2-medium': 56, 'gptimage2-high': 222,
   // v3.8.709: GPT 이미지 2.5 (2026-09-08 출시) — 토큰 단가가 gpt-image-2의 정확히 2배
@@ -2059,7 +2061,7 @@ window.updateBatchImageCost = function () {
   if (compatCard && compatBody) {
     // ✅ 한국어 OK: nanobanana 3종 + gptimage2 (덕테이프) + flow + imagefx + dropshot
     // ⚠️ 자동 영어 변환: prodia / deepinfra / gptimage1 (FLUX/DALL-E 계열은 영어 위주)
-    const koreanOk = ['nanobanana', 'nanobanana2', 'nanobananapro', 'gptimage2', 'gptimage25flare', 'gptimage25sunburst', 'flow', 'imagefx'];
+    const koreanOk = ['nanobanana', 'nanobanana2', 'nanobanana3', 'nanobananapro', 'gptimage2', 'gptimage25flare', 'gptimage25sunburst', 'flow', 'imagefx'];
     const isKoreanOk = koreanOk.includes(engine) || /^dropshot/.test(engine);
     if (isKoreanOk) {
       compatCard.style.background = 'rgba(34, 197, 94, 0.10)';
@@ -3376,7 +3378,7 @@ const IMAGE_ENGINE_COST_KRW_PER_IMAGE = {
   'genspark-image': 0,                           // v3.8.761: 젠스파크 본인 계정 — 무료 모델(Nano Banana 2 Flash Lite)
   'codex-image': 0,                              // v3.8.768: Codex 구독 이미지 — 본인 ChatGPT 구독, 이미지당 추가 비용 없음(구독 사용 한도만 씀)
   'nanobanana': 52,                              // $0.039
-  'nanobanana2': 90,                             // $0.067 (사용자 현재 기본)
+  'nanobanana3': 45, 'nanobanana2': 45,                             // 1K 이미지 출력 $0.0336 · 약 1,340원/USD, 입력·추론 별도 (2026-12-11)
   'nanobananapro': 178,                          // $0.134
   'gptimage1': 56,                               // medium 기본 ($0.042)
   'gptimage1-low': 15,                           // $0.011
@@ -9224,7 +9226,8 @@ function addKeywordField() {
          <div style="display: flex; gap: 8px; align-items: center;">
            <label style="color: rgba(255, 255, 255, 0.8); font-size: 11px; font-weight: 500; min-width: 60px;">썸네일:</label>
            <select class="keyword-thumbnail-select form-input" style="background: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255, 255, 255, 0.3); color: white; backdrop-filter: blur(10px); font-size: 12px; padding: 6px; border-radius: 4px; flex: 1;">
-             <option value="nanobanana2" style="background: #667eea; color: white;">🍌 Nano Banana 2.1 (권장)</option>
+             <option value="nanobanana3" style="background: #667eea; color: white;">🍌 나노바나나 3 (최신 · Gemini API)</option>
+             <option value="nanobanana2" style="background: #667eea; color: white;">🍌 나노바나나 2.1 (Gemini API)</option>
              <option value="nanobananapro" style="background: #667eea; color: white;">🍌 Nano Banana Pro</option>
              <option value="prodia" style="background: #667eea; color: white;">🚀 Prodia (유료 최저가)</option>
              <option value="deepinfra" style="background: #667eea; color: white;">🔥 DeepInfra FLUX-2</option>

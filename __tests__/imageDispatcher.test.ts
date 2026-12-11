@@ -294,6 +294,19 @@ describe('Flow/Leonardo 정식 지원과 레거시 별칭', () => {
 // ═══════════════════════════════════════════════════════════════════════════
 
 describe('v3.5.88 신규 엔진 — 나노바나나 3종', () => {
+  it('Nano Banana 3 remains distinct and routes thumbnail and body to the new model', async () => {
+    expect(SUPPORTED_IMAGE_ENGINES).toContain('nanobanana3');
+    for (const alias of ['nanobanana3', 'nano-banana-3', 'gemini-nano-banana-3']) {
+      expect(normalizeImageEngine(alias)).toBe('nanobanana3');
+    }
+    mockNano.mockResolvedValue({ ok: true, dataUrl: 'data:image/png;base64,NB3' } as any);
+    for (const dispatch of [dispatchH2ImageGeneration, dispatchThumbnailGeneration]) {
+      const result = await dispatch('nanobanana3', 'test', 'kw');
+      expect(result.ok).toBe(true);
+      expect(result.source).toBe('Nano Banana 3');
+      expect(mockNano).toHaveBeenLastCalledWith(expect.any(String), expect.any(String), expect.objectContaining({ modelId: 'gemini-nano-banana-3' }));
+    }
+  });
   it('SUPPORTED_IMAGE_ENGINES에 nanobanana/nanobanana2/nanobananapro 모두 포함', () => {
     expect(SUPPORTED_IMAGE_ENGINES).toContain('nanobanana');
     expect(SUPPORTED_IMAGE_ENGINES).toContain('nanobanana2');

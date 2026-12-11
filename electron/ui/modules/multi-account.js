@@ -362,7 +362,8 @@ function renderAdvancedSettings() {
 function imageEngineOptions(allowSame = false) {
   const options = [
     ['codex-image', 'Codex 구독 이미지'],
-    ['nanobanana2', 'Nano Banana 2'],
+    ['nanobanana3', 'Nano Banana 3 (최신 · API)'],
+    ['nanobanana2', 'Nano Banana 2.1'],
     ['dropshot-nanobanana-pro', 'Leaders Nano Banana Pro'],
     ['genspark-image', 'Genspark AI Image'],
     ['gptimage2', 'GPT 이미지 2'],

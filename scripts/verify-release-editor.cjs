@@ -39,6 +39,8 @@ const yaml = require('js-yaml');
     'src/core/external-traffic/_shared/llm-fallback.js',
     'electron/ui/modules/settings.js', 'electron/ui/modules/codex-workshop.js',
     'electron/ui/modules/genspark-image-auth.js', 'electron/ui/script.js', 'electron/ui/index.html',
+    'electron/ui/modules/cardnews.js', 'electron/ui/modules/multi-account.js',
+    'electron/ui/modules/publish-queue.js', 'dist/core/cardnews/card-image.js',
     'dist/core/genspark/genspark-image.js', 'dist/core/genspark/genspark-client.js',
   ];
   for (const module of modules) {
