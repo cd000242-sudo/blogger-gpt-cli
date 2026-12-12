@@ -10,7 +10,7 @@
  * 아래 표시 금액 × 약 8배. UI 표시는 Naver 자동화 기준 그대로 유지함.
  */
 
-export type AiProvider = 'gemini' | 'openai' | 'claude' | 'perplexity';
+export type AiProvider = 'gemini' | 'openai' | 'claude' | 'perplexity' | 'muse';
 export type TierLabel = '가성비' | '균형' | '프리미엄' | '실시간';
 
 /**
@@ -89,6 +89,7 @@ export interface TierModel {
  * 10개 티어 모델 (Naver 자동화 priceInfoModal 기반)
  */
 export const TIER_MODELS: readonly TierModel[] = [
+  { value: 'muse-agent', title: 'Muse Spark 1.3', tier: '균형', description: 'Meta 공식 API · Standard 모드', costKrw: 43, provider: 'muse', modelId: 'muse-spark-1.3', fallback: ['muse-spark-1.3'], usdPer1M: { input: 1.25, output: 4.25, source: 'https://dev.meta.ai/docs/pricing-rate-limits (2026-12-11)' } },
   // ─── Gemini ───────────────────────────────
   {
     value: 'gemini-2.5-flash-lite',
@@ -391,6 +392,7 @@ export function findTier(value: string | undefined | null): TierModel | undefine
  * (여기 한 곳을 고치면 getCurrentTier·deriveProvider·gemini-engine 이 함께 따라온다.)
  */
 const PROVIDER_DEFAULT_TIER: Record<string, string> = {
+  muse: 'muse-agent',
   openai: 'openai-gpt41',
   claude: 'claude-sonnet',
   perplexity: 'perplexity-sonar',

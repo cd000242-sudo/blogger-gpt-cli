@@ -25,6 +25,7 @@ function deriveCostKrw(price, declared) {
     return Math.round(usd * exports.COST_MODEL.usdToKrw);
 }
 exports.TIER_MODELS = [
+    { value: 'muse-agent', title: 'Muse Spark 1.3', tier: '균형', description: 'Meta 공식 API · Standard 모드', costKrw: 43, provider: 'muse', modelId: 'muse-spark-1.3', fallback: ['muse-spark-1.3'], usdPer1M: { input: 1.25, output: 4.25, source: 'https://dev.meta.ai/docs/pricing-rate-limits (2026-12-11)' } },
     {
         value: 'gemini-2.5-flash-lite',
         title: 'Gemini 3.1 Flash-Lite',
@@ -205,6 +206,7 @@ function findTier(value) {
     return exports.TIER_MODELS.find(t => t.fallback.includes(normalized));
 }
 const PROVIDER_DEFAULT_TIER = {
+    muse: 'muse-agent',
     openai: 'openai-gpt41',
     claude: 'claude-sonnet',
     perplexity: 'perplexity-sonar',

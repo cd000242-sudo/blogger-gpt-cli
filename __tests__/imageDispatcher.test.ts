@@ -17,6 +17,7 @@ jest.mock('../src/thumbnail', () => ({
   makeProdiaThumbnail: jest.fn(),
   makeLeonardoPhoenixImage: jest.fn(),
 }));
+jest.mock('../src/core/muse/muse-client', () => ({ generateMuseImage: jest.fn() }));
 jest.mock('../src/core/flowGenerator', () => ({
   makeFlowImage: jest.fn(),
 }));
@@ -73,6 +74,7 @@ import {
 } from '../src/thumbnail';
 import { makeFlowImage } from '../src/core/flowGenerator';
 import { makeDropshotImage } from '../src/core/dropshotGenerator';
+import { generateMuseImage } from '../src/core/muse/muse-client';
 
 const mockNano = makeNanoBananaProThumbnail as jest.MockedFunction<typeof makeNanoBananaProThumbnail>;
 const mockGpt = makeGptImageThumbnail as jest.MockedFunction<typeof makeGptImageThumbnail>;
@@ -86,6 +88,24 @@ beforeEach(() => {
   jest.clearAllMocks();
   delete process.env['STRICT_H2_IMAGE_ENGINE'];
   delete process.env['STRICT_THUMBNAIL_ENGINE'];
+});
+
+describe('Muse account image engine', () => {
+  it.each([false, true])('fails once without paid fallback, including strict mode=%s', async strict => {
+    process.env.STRICT_H2_IMAGE_ENGINE = String(strict);
+    (generateMuseImage as jest.Mock).mockRejectedValue(new Error('MUSE_LOGIN_REQUIRED'));
+    const result = await dispatchH2ImageGeneration('muse-image', 'coffee', 'coffee');
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain('MUSE_LOGIN_REQUIRED');
+    expect(generateMuseImage).toHaveBeenCalledTimes(1);
+    expect(mockNano).not.toHaveBeenCalled(); expect(mockGpt).not.toHaveBeenCalled();
+  });
+  it('thumbnail uses Muse and keeps the requested title', async () => {
+    (generateMuseImage as jest.Mock).mockResolvedValue('data:image/png;base64,MUSE');
+    expect((await dispatchThumbnailGeneration('muse-image', '겨울 커피', 'coffee')).source).toBe('Muse 이미지');
+    expect(generateMuseImage).toHaveBeenCalledWith(expect.stringContaining('겨울 커피'), expect.any(Object));
+    expect(mockNano).not.toHaveBeenCalled();
+  });
 });
 
 describe('dispatchH2ImageGeneration — 보장형 폴백 (v3.6.0 기본)', () => {

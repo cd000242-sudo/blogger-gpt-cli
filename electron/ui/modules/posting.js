@@ -2030,6 +2030,7 @@ export async function createPayload(options = {}) {
     if (v.startsWith('gemini-')) return 'gemini';
     if (v.startsWith('openai-') || v.startsWith('gpt-') || /^o\d/i.test(v)) return 'openai';
     if (v.startsWith('claude-')) return 'claude';
+    if (v === 'muse-agent') return 'muse';
     if (v === 'perplexity-sonar') return 'perplexity';
     return '';
   };
@@ -2233,6 +2234,7 @@ export async function createPayload(options = {}) {
   const primaryGeminiTextModelRadio = document.querySelector('input[name="primaryGeminiTextModel"]:checked');
   const radioValue = primaryGeminiTextModelRadio?.value || savedSettings.primaryGeminiTextModel || '';
   const PROVIDER_DEFAULT_MODEL = {
+    muse: 'muse-agent',
     gemini: 'gemini-2.5-flash',
     openai: 'openai-gpt41',
     claude: 'claude-sonnet',
@@ -2240,6 +2242,7 @@ export async function createPayload(options = {}) {
   };
   // 라디오 모델이 현재 provider와 같은 계열이면 유지, 아니면 provider 기본 모델
   const radioMatchesProvider =
+    (provider === 'muse' && radioValue === 'muse-agent') ||
     (provider === 'gemini' && radioValue.startsWith('gemini-')) ||
     (provider === 'openai' && (radioValue.startsWith('openai-') || radioValue.startsWith('gpt-') || /^o\d/i.test(radioValue))) ||
     (provider === 'claude' && radioValue.startsWith('claude-')) ||

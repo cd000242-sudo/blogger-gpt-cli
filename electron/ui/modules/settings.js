@@ -315,6 +315,7 @@ export async function saveSettings() {
       if (m.startsWith('gemini-')) return 'gemini';
       if (m.startsWith('openai-') || m.startsWith('gpt-') || /^o\d/i.test(m)) return 'openai';
       if (m.startsWith('claude-')) return 'claude';
+      if (m === 'muse-agent') return 'muse';
       if (m === 'perplexity-sonar') return 'perplexity';
       return 'gemini';
     })(),
@@ -324,6 +325,7 @@ export async function saveSettings() {
       if (m.startsWith('gemini-')) return 'gemini';
       if (m.startsWith('openai-') || m.startsWith('gpt-') || /^o\d/i.test(m)) return 'openai';
       if (m.startsWith('claude-')) return 'claude';
+      if (m === 'muse-agent') return 'muse';
       if (m === 'perplexity-sonar') return 'perplexity';
       return 'gemini';
     })(),

@@ -629,6 +629,7 @@
                     <option value="auto" selected>⚙️ 자동 (썸네일 타입 따름)</option>
                     <option value="codex-image">🐙 Codex 구독 이미지 (본인 ChatGPT 구독 · 추가 비용 0원)</option>
                     <option value="nanobanana3">🍌 나노바나나 3 (최신 · Gemini API)</option>
+                    <option value="muse-image">🎨 Muse Image API · 약 14원/장</option>
                     <option value="nanobanana2">🍌 나노바나나 2.1 (Gemini API)</option>
                     <option value="nanobanana">🍌 나노바나나 (Gemini 2.5 Flash · 저비용)</option>
                     <option value="nanobananapro">🍌 나노바나나 Pro (Gemini 3 Pro · 최고품질)</option>
@@ -910,6 +911,14 @@
                   💡 표시 비용은 LLM 호출 1회 기준 추정치입니다. 실제 글 1편 발행 시 제목·H2·본문·FAQ·CTA·요약·해시태그 등 약 8회 호출이 발생하므로 실비용은 표시 금액의 약 8배입니다.
                 </p>
 
+                <!-- Muse: official Model API -->
+                <label class="tier-card" data-tier="균형" data-cost="43" style="display:block;padding:16px;margin-bottom:14px;border:1px solid #a78bfa;border-radius:14px;cursor:pointer;color:#e2e8f0">
+                  <input type="radio" name="primaryGeminiTextModel" value="muse-agent">
+                  <strong>🎨 Muse Spark 1.3 API</strong>
+                  <span>~₩43/글</span>
+                  <span style="display:block;font-size:12px;margin-top:6px">Meta 공식 API · 호출 1회 약 43원 · 개발자 키 필요</span>
+                </label>
+                <div id="museTextAuth"></div>
                 <!-- Gemini 그룹 -->
                 <div style="margin-bottom: 14px;">
                   <div style="font-size: 11px; font-weight: 800; color: rgba(255,255,255,0.55); letter-spacing: 0.5px; margin-bottom: 8px; text-transform: uppercase;">🔷 Google Gemini</div>
@@ -1115,6 +1124,7 @@
                     if (value && value.startsWith('gemini-')) return 'gemini';
                     if (value && value.startsWith('openai-')) return 'openai';
                     if (value && value.startsWith('claude-')) return 'claude';
+                    if (value === 'muse-agent') return 'muse';
                     if (value === 'perplexity-sonar') return 'perplexity';
                     return 'gemini';
                   }
@@ -1294,6 +1304,7 @@
                       <option value="gemini">Gemini</option>
                       <option value="perplexity">Perplexity</option>
                       <option value="claude">Claude</option>
+                      <option value="muse">Muse Spark 1.3 API</option>
                     </select>
                   </div>
                 </div>
@@ -3503,6 +3514,7 @@
                       style="width: 100%; padding: 12px; border: 2px solid rgba(255, 255, 255, 0.3); border-radius: 8px; background: rgba(15, 23, 42, 0.85); color: white; font-size: 14px; backdrop-filter: blur(10px); cursor: pointer;">
                       <option value="codex-image" style="background:#0f172a;">🐙 Codex 구독 이미지 (본인 ChatGPT 구독 · 추가 비용 0원)</option>
                       <option value="nanobanana3" style="background:#0f172a;">🍌 나노바나나 3 (최신 · Gemini API)</option>
+                      <option value="muse-image" style="background:#0f172a;">🎨 Muse Image API · 약 14원/장</option>
                       <option value="nanobanana2" style="background:#0f172a;">🍌 나노바나나 2.1 (Gemini API)</option>
                       <option value="nanobanana" style="background:#0f172a;">🍌 나노바나나 (Gemini 2.5 Flash · 저비용)</option>
                       <option value="nanobananapro" style="background:#0f172a;">🍌 나노바나나 Pro (Gemini 3 Pro · 최고품질)</option>
@@ -4812,6 +4824,7 @@
                         <option disabled style="color:#fbbf24; background:#0f172a; font-weight:800;">─────── 🍌 나노바나나 (Gemini Image) ───────</option>
                         <option value="nanobanana">　🍌 나노바나나 (Gemini 2.5 Flash · 저비용)</option>
                         <option value="nanobanana3">🍌 나노바나나 3 (최신 · Gemini API)</option>
+                        <option value="muse-image">🎨 Muse Image API · 약 14원/장</option>
                         <option value="nanobanana2">🍌 나노바나나 2.1 (Gemini API)</option>
                         <option value="nanobananapro">　🍌 나노바나나 Pro (Gemini 3 Pro · 최고품질·고비용)</option>
                         <option disabled style="color:#fbbf24; background:#0f172a; font-weight:800;">─────── 🎯 OpenAI GPT 이미지 (신분증 인증 필수) ───────</option>
@@ -4866,6 +4879,7 @@
                         <option disabled style="color:#fbbf24; background:#0f172a; font-weight:800;">─────── 🍌 나노바나나 (Gemini Image) ───────</option>
                         <option value="nanobanana">　🍌 나노바나나 (Gemini 2.5 Flash · 저비용)</option>
                         <option value="nanobanana3">🍌 나노바나나 3 (최신 · Gemini API)</option>
+                        <option value="muse-image">🎨 Muse Image API · 약 14원/장</option>
                         <option value="nanobanana2">🍌 나노바나나 2.1 (Gemini API)</option>
                         <option value="nanobananapro">　🍌 나노바나나 Pro (Gemini 3 Pro · 최고품질·고비용)</option>
                         <option disabled style="color:#fbbf24; background:#0f172a; font-weight:800;">─────── 🎯 OpenAI GPT 이미지 (신분증 인증 필수) ───────</option>
@@ -6156,6 +6170,7 @@ https://toss.im/_m/XXXXXXX"
                   <option value="codex-image">　🐙 Codex 구독 이미지 (본인 ChatGPT 구독)</option>
                   <option value="nanobanana">　🍌 나노바나나 (Gemini 2.5 · 저비용)</option>
                   <option value="nanobanana3">🍌 나노바나나 3 (최신 · Gemini API)</option>
+                  <option value="muse-image">🎨 Muse Image API · 약 14원/장</option>
                   <option value="nanobanana2" selected>🍌 나노바나나 2.1 (Gemini API)</option>
                   <option value="nanobananapro">　🍌 나노바나나 Pro (Gemini 3 · 최고품질)</option>
                   <option disabled style="color:#fbbf24; background:#0f172a; font-weight:800;">─── 🎯 OpenAI GPT ───</option>
@@ -6183,6 +6198,7 @@ https://toss.im/_m/XXXXXXX"
                   <option value="codex-image">　🐙 Codex 구독 이미지 (본인 ChatGPT 구독)</option>
                   <option value="nanobanana">　🍌 나노바나나 (Gemini 2.5 · 저비용)</option>
                   <option value="nanobanana3">🍌 나노바나나 3 (최신 · Gemini API)</option>
+                  <option value="muse-image">🎨 Muse Image API · 약 14원/장</option>
                   <option value="nanobanana2" selected>🍌 나노바나나 2.1 (Gemini API)</option>
                   <option value="nanobananapro">　🍌 나노바나나 Pro (Gemini 3 · 최고품질)</option>
                   <option disabled style="color:#fbbf24; background:#0f172a; font-weight:800;">─── 🎯 OpenAI GPT ───</option>
@@ -6581,6 +6597,7 @@ https://toss.im/_m/XXXXXXX"
                 style="width: 100%; padding: 12px 14px; background: linear-gradient(135deg, rgba(30,41,59,0.95) 0%, rgba(51,65,85,0.95) 100%); border: 2px solid rgba(255,255,255,0.4); color: white; font-size: 14px; font-weight: 600; border-radius: 10px; cursor: pointer;">
                 <option value="nanobanana">🍌 나노바나나 (Gemini 2.5 Flash · 저비용 ≈$0.039/장)</option>
                 <option value="nanobanana3">🍌 나노바나나 3 (최신 · Gemini API)</option>
+                <option value="muse-image">🎨 Muse Image API · 약 14원/장</option>
                 <option value="nanobanana2" selected>🍌 나노바나나 2.1 (Gemini API)</option>
                 <option value="nanobananapro">🍌 나노바나나 Pro (Gemini 3 Pro · 최고품질 ≈$0.134~/장)</option>
                 <option value="gptimage1">🎯 GPT 이미지 1 (gpt-image-1 · 신분증 인증 필요)</option>
@@ -6893,6 +6910,7 @@ https://toss.im/_m/XXXXXXX"
 
   <script src="./script.js"></script>
   <script src="./modules/genspark-image-auth.js"></script>
+  <script src="./modules/muse-auth.js"></script>
   <script src="./modules/url-image-collect.js"></script>
 
   <script type="module">
@@ -8209,6 +8227,7 @@ https://toss.im/_m/XXXXXXX"
               <select onchange="updateMultiAccountSetting('${account.id}', 'imageSource', this.value)" style="width: 100%; padding: 10px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; color: white; font-size: 13px;">
                 <option value="codex-image" ${(!account.settings.imageSource || account.settings.imageSource === 'codex-image') ? 'selected' : ''}>🐙 Codex 구독 이미지 (본인 ChatGPT 구독 · 추가 비용 0원 · 권장)</option>
                 <option value="nanobanana3" ${account.settings.imageSource === 'nanobanana3' ? 'selected' : ''}>🍌 나노바나나 3 (최신 · Gemini API)</option>
+                <option value="muse-image" ${account.settings.imageSource === 'muse-image' ? 'selected' : ''}>🎨 Muse Image API · 약 14원/장</option>
                 <option value="nanobanana2" ${account.settings.imageSource === 'nanobanana2' ? 'selected' : ''}>🍌 나노바나나 2.1 (Gemini API)</option>
                 <option value="nanobanana" ${account.settings.imageSource === 'nanobanana' ? 'selected' : ''}>🍌 나노바나나 (Gemini 2.5 · 저비용)</option>
                 <option value="dropshot-nanobanana-pro" ${account.settings.imageSource === 'dropshot-nanobanana-pro' ? 'selected' : ''}>🍌 리더스 나노바나나 무제한 (구독자 무제한)</option>

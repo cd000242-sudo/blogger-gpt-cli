@@ -5662,6 +5662,7 @@ ipcMain.handle('run-multi-account-post', async (_evt, payload: {
 
     const normalizeProvider = (value?: string) => {
       const raw = String(value || '').toLowerCase();
+      if (raw === 'muse' || raw === 'muse-agent') return 'muse';
       if (raw.startsWith('openai') || raw.includes('gpt')) return 'openai';
       if (raw.startsWith('claude') || raw.includes('anthropic')) return 'claude';
       if (raw.startsWith('perplexity') || raw.includes('sonar')) return 'perplexity';
@@ -5679,7 +5680,7 @@ ipcMain.handle('run-multi-account-post', async (_evt, payload: {
     // v3.8.769 - Agent 가 이미 쓴 글이면 API 로 글을 쓰지 않으므로 API 키도 요구하지 않는다
     const agentArticle = payload.preGenerated;
     const useAgentArticle = !!(String(agentArticle?.html || '').trim() && String(agentArticle?.title || '').trim());
-    if (!hasAnyTextKey && !useAgentArticle) {
+    if (!hasAnyTextKey && !useAgentArticle && selectedProvider !== 'muse') {
       return { ok: false, error: '글 생성 API 키가 설정되지 않았습니다. 환경설정에서 Gemini/OpenAI/Claude/Perplexity 중 하나의 API 키를 저장해주세요.' };
     }
 
@@ -15938,6 +15939,21 @@ ipcMain.handle('genspark:login', async () => {
     return { ok: false, error: e?.message || '젠스파크 로그인 창을 열지 못했습니다' };
   }
 });
+ipcMain.handle('muse:login', async () => {
+  try { await shell.openExternal(require('../dist/core/muse/muse-client').MUSE_DEVELOPER_URL); return { ok: true }; }
+  catch { return { ok: false, error: '뮤즈 개발자 페이지를 열지 못했습니다.' }; }
+});
+ipcMain.handle('muse:check-login', async () => {
+  return require('../dist/core/muse/muse-client').checkMuseConnection();
+});
+ipcMain.handle('muse:save-key', async (_evt, value: unknown) => {
+  const key = typeof value === 'string' ? value.trim() : '';
+  if (!key || key.length > 4096 || /\s/.test(key)) return { ok: false, error: '공백 없이 개발자 API 키를 입력해 주세요.' };
+  const verified = await require('../dist/core/muse/muse-client').checkMuseConnection(key);
+  if (!verified.loggedIn) return { ok: false, error: verified.error };
+  const result = await require('../dist/env').saveEnv({ museApiKey: key });
+  return result.ok ? { ok: true, ...verified } : { ok: false, error: 'API 키 저장에 실패했습니다.' };
+});
 ipcMain.handle('genspark:check-login', async () => {
   try {
     const { checkGensparkLogin } = require('../dist/core/genspark/genspark-client');
@@ -16316,6 +16332,7 @@ ipcMain.handle('fetch-og-image', async (_evt, payload: { url: string }) => {
 
 function normalizeExternalTrafficEngine(value: any): string {
   const raw = String(value || '').trim().toLowerCase();
+  if (raw === 'muse' || raw === 'muse-agent') return 'muse';
   if (raw.startsWith('gemini')) return 'gemini';
   if (raw.startsWith('openai')) return 'openai';
   if (raw.startsWith('gpt-')) return 'openai';
@@ -16327,6 +16344,7 @@ function normalizeExternalTrafficEngine(value: any): string {
 
 function inferExternalTrafficEngineFromModel(value: any): string {
   const raw = String(value || '').trim().toLowerCase();
+  if (raw === 'muse-agent') return 'muse';
   if (!raw) return '';
   if (raw.startsWith('gemini-')) return 'gemini';
   if (raw.startsWith('openai-') || raw.startsWith('gpt-')) return 'openai';
@@ -16898,7 +16916,7 @@ ipcMain.handle('generate-external-traffic-text-v2', async (_evt, payload: any) =
     }
 
     // API 모드만 키 검증 (agent 모드는 API 키 불필요)
-    if (!useAgentMode && !geminiKey && !openaiKey && !claudeKey && !perplexityKey) {
+    if (!useAgentMode && preferredEngine !== 'muse' && !geminiKey && !openaiKey && !claudeKey && !perplexityKey) {
       return { success: false, error: 'API 키가 필요합니다. 설정 탭에서 Gemini / OpenAI / Claude / Perplexity 중 하나 이상 입력해주세요.' };
     }
 
@@ -17261,6 +17279,10 @@ async function callLLMWithPreference(opts: {
   const preferred = inferExternalTrafficEngineFromModel(opts.preferredGeminiModel)
     || normalizeExternalTrafficEngine(opts.preferredEngine)
     || 'gemini';
+  if (preferred === 'muse') {
+    const { generateMuseText } = require('../dist/core/muse/muse-client');
+    return { text: await generateMuseText(`${params.system || ''}\n${params.user || ''}`), provider: 'muse', model: 'muse-spark-1.3' };
+  }
   const strictNonGeminiPreferred = preferred !== 'gemini' && Boolean(opts.preferredGeminiModel || opts.preferredEngine);
   const providerLabel = (provider: string) => {
     if (provider === 'openai') return 'OpenAI';
@@ -17366,7 +17388,7 @@ ipcMain.handle('generate-external-traffic-text', async (_evt, payload: any) => {
     const preferredGeminiModel = resolveExternalTrafficModel(payload, envData);
     const fallback = require('../src/core/external-traffic/_shared/llm-fallback');
 
-    if (!geminiKey && !openaiKey && !claudeKey && !perplexityKey) {
+    if (preferredEngine !== 'muse' && !geminiKey && !openaiKey && !claudeKey && !perplexityKey) {
       return { success: false, error: 'API \ud0a4\uac00 \ud544\uc694\ud569\ub2c8\ub2e4. \uc124\uc815 \ud0ed\uc5d0\uc11c Gemini / OpenAI / Claude / Perplexity \uc911 \ud558\ub098 \uc774\uc0c1 \uc785\ub825\ud574\uc8fc\uc138\uc694.' };
     }
 

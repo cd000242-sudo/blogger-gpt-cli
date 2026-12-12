@@ -626,6 +626,7 @@ const QUEUE_LABELS = {
   },
   thumb: {
     nanobanana: '나노바나나',
+    'muse-image': 'Muse 이미지',
     nanobanana3: '나노바나나 3',
     nanobanana2: '나노바나나 2.1',
     nanobananapro: '나노바나나 Pro',
@@ -1529,6 +1530,7 @@ function buildModalHtml() {
                 <option value="dropshot-nanobanana-pro">🍌 리더스 나노바나나 무제한</option>
                 <option value="genspark-image">✨ 젠스파크 AI 이미지 (본인 젠스파크 계정 · 무료 모델)</option>
                 <option value="nanobanana3">🍌 나노바나나 3 (최신 · Gemini API)</option>
+                <option value="muse-image">🎨 Muse Image API · 약 14원/장</option>
                 <option value="nanobanana2">🍌 나노바나나 2.1 (Gemini API)</option>
                 <option value="nanobanana">🍌 Nano Banana</option>
                 <option value="nanobananapro">🍌 Nano Banana Pro (Gemini 3)</option>
@@ -1553,6 +1555,7 @@ function buildModalHtml() {
                 <option value="dropshot-nanobanana-pro">🍌 리더스 나노바나나 무제한</option>
                 <option value="genspark-image">✨ 젠스파크 AI 이미지 (본인 젠스파크 계정 · 무료 모델)</option>
                 <option value="nanobanana3">🍌 나노바나나 3 (최신 · Gemini API)</option>
+                <option value="muse-image">🎨 Muse Image API · 약 14원/장</option>
                 <option value="nanobanana2">🍌 나노바나나 2.1 (Gemini API)</option>
                 <option value="nanobanana">🍌 Nano Banana</option>
                 <option value="nanobananapro">🍌 Nano Banana Pro</option>
@@ -1821,6 +1824,7 @@ function buildItemRow(item, idx) {
         <option value="dropshot-nanobanana-pro" ${item.thumb === 'dropshot-nanobanana-pro' ? 'selected' : ''}>리더스 무제한</option>
         <option value="genspark-image" ${item.thumb === 'genspark-image' ? 'selected' : ''}>젠스파크 AI 이미지</option>
         <option value="nanobanana3" ${item.thumb === 'nanobanana3' ? 'selected' : ''}>🍌 나노바나나 3 (최신 · Gemini API)</option>
+        <option value="muse-image" ${item.thumb === 'muse-image' ? 'selected' : ''}>🎨 Muse Image API · 약 14원/장</option>
         <option value="nanobanana2" ${item.thumb === 'nanobanana2' ? 'selected' : ''}>🍌 나노바나나 2.1 (Gemini API)</option>
         <option value="nanobanana" ${item.thumb === 'nanobanana' ? 'selected' : ''}>Nano Banana</option>
         <option value="nanobananapro" ${item.thumb === 'nanobananapro' ? 'selected' : ''}>Nano Banana Pro</option>
@@ -1843,6 +1847,7 @@ function buildItemRow(item, idx) {
         <option value="dropshot-nanobanana-pro" ${item.h2ImageSource === 'dropshot-nanobanana-pro' ? 'selected' : ''}>리더스 무제한</option>
         <option value="genspark-image" ${item.h2ImageSource === 'genspark-image' ? 'selected' : ''}>젠스파크 AI 이미지</option>
         <option value="nanobanana3" ${item.h2ImageSource === 'nanobanana3' ? 'selected' : ''}>🍌 나노바나나 3 (최신 · Gemini API)</option>
+        <option value="muse-image" ${item.h2ImageSource === 'muse-image' ? 'selected' : ''}>🎨 Muse Image API · 약 14원/장</option>
         <option value="nanobanana2" ${item.h2ImageSource === 'nanobanana2' ? 'selected' : ''}>🍌 나노바나나 2.1 (Gemini API)</option>
         <option value="nanobanana" ${item.h2ImageSource === 'nanobanana' ? 'selected' : ''}>Nano Banana</option>
         <option value="nanobananapro" ${item.h2ImageSource === 'nanobananapro' ? 'selected' : ''}>Nano Banana Pro</option>

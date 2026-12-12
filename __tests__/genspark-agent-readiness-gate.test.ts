@@ -31,6 +31,14 @@ function load(bridge: any) {
 }
 
 describe('Agent readiness gate - Genspark image engine', () => {
+  it('Muse requires Image API permission, beyond authentication', async () => {
+    const invoke = jest.fn(async () => ({ loggedIn: true, imageReady: false }));
+    const { verifyAgentImageIntegration } = load({ invoke });
+    expect((await verifyAgentImageIntegration('muse-image')).ready).toBe(false);
+    invoke.mockResolvedValue({ loggedIn: true, imageReady: true });
+    expect((await verifyAgentImageIntegration('muse-image')).ready).toBe(true);
+    expect(invoke).toHaveBeenCalledWith('muse:check-login');
+  });
   it('knows genspark-image (not "unknown")', () => {
     const { getAgentImageEngineMeta } = load({});
     expect(getAgentImageEngineMeta('genspark-image').kind).not.toBe('unknown');

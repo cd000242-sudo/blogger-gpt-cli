@@ -1964,7 +1964,7 @@ const BATCH_IMAGE_ENGINE_COST = {
   'dropshot-nanobanana-pro': 0,
   'genspark-image': 0,
   'codex-image': 0, // v3.8.768: 본인 ChatGPT 구독 — 이미지당 추가 비용 없음
-  'nanobanana': 52, 'nanobanana3': 45, 'nanobanana2': 45, 'nanobananapro': 178,
+  'nanobanana': 52, 'muse-image': 14, 'nanobanana3': 45, 'nanobanana2': 45, 'nanobananapro': 178,
   'gptimage1-low': 15, 'gptimage1-medium': 56, 'gptimage1-high': 222,
   'gptimage2-low': 15, 'gptimage2-medium': 56, 'gptimage2-high': 222,
   // v3.8.709: GPT 이미지 2.5 (2026-09-08 출시) — 토큰 단가가 gpt-image-2의 정확히 2배
@@ -2061,7 +2061,7 @@ window.updateBatchImageCost = function () {
   if (compatCard && compatBody) {
     // ✅ 한국어 OK: nanobanana 3종 + gptimage2 (덕테이프) + flow + imagefx + dropshot
     // ⚠️ 자동 영어 변환: prodia / deepinfra / gptimage1 (FLUX/DALL-E 계열은 영어 위주)
-    const koreanOk = ['nanobanana', 'nanobanana2', 'nanobanana3', 'nanobananapro', 'gptimage2', 'gptimage25flare', 'gptimage25sunburst', 'flow', 'imagefx'];
+    const koreanOk = ['muse-image', 'nanobanana', 'nanobanana2', 'nanobanana3', 'nanobananapro', 'gptimage2', 'gptimage25flare', 'gptimage25sunburst', 'flow', 'imagefx'];
     const isKoreanOk = koreanOk.includes(engine) || /^dropshot/.test(engine);
     if (isKoreanOk) {
       compatCard.style.background = 'rgba(34, 197, 94, 0.10)';
@@ -3378,7 +3378,7 @@ const IMAGE_ENGINE_COST_KRW_PER_IMAGE = {
   'genspark-image': 0,                           // v3.8.761: 젠스파크 본인 계정 — 무료 모델(Nano Banana 2 Flash Lite)
   'codex-image': 0,                              // v3.8.768: Codex 구독 이미지 — 본인 ChatGPT 구독, 이미지당 추가 비용 없음(구독 사용 한도만 씀)
   'nanobanana': 52,                              // $0.039
-  'nanobanana3': 45, 'nanobanana2': 45,                             // 1K 이미지 출력 $0.0336 · 약 1,340원/USD, 입력·추론 별도 (2026-12-11)
+  'muse-image': 14, 'nanobanana3': 45, 'nanobanana2': 45,                             // 1K 이미지 출력 $0.0336 · 약 1,340원/USD, 입력·추론 별도 (2026-12-11)
   'nanobananapro': 178,                          // $0.134
   'gptimage1': 56,                               // medium 기본 ($0.042)
   'gptimage1-low': 15,                           // $0.011
@@ -9227,6 +9227,7 @@ function addKeywordField() {
            <label style="color: rgba(255, 255, 255, 0.8); font-size: 11px; font-weight: 500; min-width: 60px;">썸네일:</label>
            <select class="keyword-thumbnail-select form-input" style="background: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255, 255, 255, 0.3); color: white; backdrop-filter: blur(10px); font-size: 12px; padding: 6px; border-radius: 4px; flex: 1;">
              <option value="nanobanana3" style="background: #667eea; color: white;">🍌 나노바나나 3 (최신 · Gemini API)</option>
+             <option value="muse-image" style="background: #667eea; color: white;">🎨 Muse Image API · 약 14원/장</option>
              <option value="nanobanana2" style="background: #667eea; color: white;">🍌 나노바나나 2.1 (Gemini API)</option>
              <option value="nanobananapro" style="background: #667eea; color: white;">🍌 Nano Banana Pro</option>
              <option value="prodia" style="background: #667eea; color: white;">🚀 Prodia (유료 최저가)</option>

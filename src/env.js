@@ -182,6 +182,7 @@ const MAP = {
     DALLE_API_KEY: 'dalleApiKey',
     GEMINI_API_KEY: 'geminiKey',
     CLAUDE_API_KEY: 'claudeKey',
+    MODEL_API_KEY: 'museApiKey',
     ANTHROPIC_WORKSPACE_ID: 'claudeWorkspaceId',
     CLAUDE_WORKSPACE_ID: 'claudeWorkspaceId',
     ANTHROPIC_API_KEY: 'claudeKey',

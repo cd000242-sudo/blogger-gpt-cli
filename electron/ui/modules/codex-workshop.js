@@ -649,6 +649,7 @@ function getAgentImageEnginesForReadiness(options = {}) {
 function getAgentImageEngineMeta(engine = '') {
   const normalized = normalizeAgentImageEngine(engine);
   if (/^dropshot/.test(normalized)) return { kind: 'dropshot', label: 'Dropshot 이미지', action: 'dropshot-login' };
+  if (normalized === 'muse-image') return { kind: 'muse', label: 'Muse 이미지', action: 'muse-login' };
   if (normalized === 'genspark-image') return { kind: 'genspark', label: '젠스파크 이미지', action: 'genspark-login' };
   if (normalized === 'codex-image') return { kind: 'codex-image', label: 'Codex 구독 이미지', action: 'agent-login' };
   if (normalized === 'flow' || normalized === 'imagefx') return { kind: 'flow', label: 'Flow 이미지', action: 'flow-login' };
@@ -705,6 +706,13 @@ async function verifyAgentImageIntegration(engine) {
     } catch (error) {
       return createAgentReadinessCheck(`image:${normalized}`, meta.label, false, `확인 실패: ${error?.message || error}`, meta.action);
     }
+  }
+  if (meta.kind === 'muse') {
+    try {
+      const result = await bridge?.invoke?.('muse:check-login');
+      return createAgentReadinessCheck(`image:${normalized}`, meta.label, result?.loggedIn === true && result?.imageReady === true,
+        result?.imageReady ? 'Muse Image API 접근 권한을 확인했습니다.' : (result?.error || 'Muse Image API 키와 접근 권한을 확인해 주세요.'), result?.imageReady ? '' : meta.action);
+    } catch (error) { return createAgentReadinessCheck(`image:${normalized}`, meta.label, false, '뮤즈 연결 확인 실패', meta.action); }
   }
   if (meta.kind === 'genspark') {
     // Genspark has no API key: the gate checks the saved browser session (same check as the settings [상태 확인] button).
@@ -1872,6 +1880,7 @@ function getAgentReadinessActionLabel(check = {}) {
   if (action === 'agent-login') return 'Agent 로그인하기';
   if (action === 'agent-recheck') return '다시 확인';
   if (action === 'dropshot-login') return 'Dropshot 로그인/연동';
+  if (action === 'muse-login') return '뮤즈 API 설정';
   if (action === 'genspark-login') return '젠스파크 로그인하기';
   if (action === 'flow-login') return 'Flow 로그인하기';
   if (action === 'blogger-auth') return 'Blogger OAuth 인증';
@@ -1910,6 +1919,7 @@ async function openAgentIntegrationFix(check = {}) {
     }
     return;
   }
+  if (action === 'muse-login') { await window.handleMuseLogin?.(); return; }
   if (action === 'genspark-login') {
     if (typeof window.handleGensparkLogin === 'function') {
       await window.handleGensparkLogin();

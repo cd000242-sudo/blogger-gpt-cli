@@ -23,6 +23,7 @@
 
 /** provider 만 왔을 때 쓸 대표 모델 */
 const PROVIDER_DEFAULT_MODEL: Record<string, string> = {
+  muse: 'muse-agent',
   openai: 'openai-gpt41',
   claude: 'claude-sonnet',
   perplexity: 'perplexity-sonar',
@@ -34,6 +35,7 @@ function belongsToProvider(provider: string, modelValue: string): boolean {
   const v = String(modelValue || '');
   if (!v) return false;
   switch (provider) {
+    case 'muse': return v === 'muse-agent';
     case 'gemini': return v.startsWith('gemini-');
     case 'openai': return v.startsWith('openai-') || v.startsWith('gpt-') || /^o\d/i.test(v);
     case 'claude': return v.startsWith('claude-');

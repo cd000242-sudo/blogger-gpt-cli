@@ -39,7 +39,7 @@ const DEFAULT_MODEL_FALLBACKS = 2;
 const DEFAULT_GROUNDING_FALLBACKS = 1;
 const TIMEOUT_BACKOFF_MS = 2_000;
 
-type Provider = 'gemini' | 'openai' | 'claude' | 'perplexity';
+type Provider = 'gemini' | 'openai' | 'claude' | 'perplexity' | 'muse';
 type FailureKind =
   | 'missing_key'
   | 'auth'
@@ -61,6 +61,7 @@ interface FailureInfo {
 }
 
 const PROVIDER_NAMES: Record<Provider, string> = {
+  muse: 'Muse',
   gemini: 'Gemini',
   openai: 'OpenAI',
   claude: 'Claude',
@@ -93,6 +94,7 @@ function suggestPickableModels(failedProvider: Provider): string {
 }
 
 const BILLING_URLS: Record<Provider, string> = {
+  muse: 'https://dev.meta.ai/',
   gemini: 'https://aistudio.google.com/plan_billing',
   openai: 'https://platform.openai.com/settings/organization/billing',
   claude: 'https://console.anthropic.com/settings/billing',
@@ -466,6 +468,10 @@ export async function callGeminiWithRetry(prompt: string, maxRetries: number = 1
     : undefined;
   const primaryProvider = getPrimaryProvider();
   const modelValue = process.env['PRIMARY_TEXT_MODEL'] || resolveDefaultTierValue();
+  if (primaryProvider === 'muse') {
+    const { generateMuseText } = await import('../muse/muse-client');
+    return generateMuseText(prompt, { ...(opts?.timeoutMs ? { timeoutMs: Math.max(180000, opts.timeoutMs) } : {}) });
+  }
   const tier = findTier(modelValue);
   const providerName = PROVIDER_NAMES[primaryProvider] || primaryProvider;
   const attemptsPerModel = Math.max(1, Math.floor(maxRetries || 1));
@@ -640,6 +646,10 @@ export async function callGeminiWithGrounding(
 ): Promise<string> {
   if (process.env['NO_LIVE_LLM'] === '1') throw new Error('NO_LIVE_LLM=1 — 유료 LLM 호출이 막혀 있습니다 (callGeminiWithGrounding)');
   const primaryProvider = getPrimaryProvider();
+  if (primaryProvider === 'muse' && forceGeminiSearch) {
+    const { generateMuseText } = await import('../muse/muse-client');
+    return generateMuseText(prompt, { webSearch: true, onEvidence: urls => notifyGroundingEvidence(onGroundingEvidence, urls), ...(opts?.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}) });
+  }
   if (!forceGeminiSearch && primaryProvider !== 'gemini') {
     console.log(`[Grounding] ${primaryProvider} selected; using selected provider without Gemini Search.`);
     notifyGroundingEvidence(onGroundingEvidence, []);

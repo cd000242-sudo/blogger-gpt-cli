@@ -766,6 +766,7 @@ export async function generateUltimateMaxModeArticleFinal(
   // 🎯 사용자 선택 AI 엔진을 런타임에 반영
   // 🔥 우선순위 수정: provider(드롭다운, 최신 UI)가 primaryGeminiTextModel(라디오, 모달)보다 우선
   const providerModelMap: Record<string, string> = {
+    muse: 'muse-agent',
     openai: 'openai-gpt41',
     claude: 'claude-sonnet',
     perplexity: 'perplexity-sonar',
@@ -796,6 +797,7 @@ export async function generateUltimateMaxModeArticleFinal(
     // provider와 primaryGeminiTextModel이 일치하면 구체적 모델 사용
     const modelValue = String(payload.primaryGeminiTextModel || '');
     const isConsistent =
+      (payload.provider === 'muse' && modelValue === 'muse-agent') ||
       (payload.provider === 'gemini' && modelValue.startsWith('gemini-')) ||
       (payload.provider === 'openai' && (modelValue.startsWith('openai-') || modelValue.startsWith('gpt-') || /^o\d/i.test(modelValue))) ||
       (payload.provider === 'claude' && modelValue.startsWith('claude-')) ||
