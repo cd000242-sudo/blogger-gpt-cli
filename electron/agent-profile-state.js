@@ -13,7 +13,7 @@ exports.authStampOf = authStampOf;
 exports.isAuthRejected = isAuthRejected;
 exports.decideRefreshedStatus = decideRefreshedStatus;
 exports.pickAgentProfile = pickAgentProfile;
-const SYSTEM_HOME_PROVIDERS = new Set(['codex', 'claude']);
+const SYSTEM_HOME_PROVIDERS = new Set(['codex', 'claude', 'muse-code']);
 function usesSystemHome(profile) {
     return profile.useSystemHome === true && SYSTEM_HOME_PROVIDERS.has(profile.provider);
 }

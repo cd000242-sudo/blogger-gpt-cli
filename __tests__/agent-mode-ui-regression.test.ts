@@ -49,7 +49,7 @@ describe('agent mode settings UI regression guard', () => {
      * 특정 id 를 요구하면 제공자를 늘릴 때마다 이 테스트가 막는다.
      */
     expect(workshop).toContain('data-agent-provider-tab');
-    expect(workshop).toContain("AGENT_PROVIDER_IDS = ['codex', 'claude', 'gemini']");
+    expect(workshop).toContain("AGENT_PROVIDER_IDS = ['codex', 'claude', 'gemini', 'muse-code']");
     expect(workshop).toContain('data-agent-add-account=');
     expect(workshop).toContain('로그인 계정 추가하기');
     expect(workshop).toContain('await startAgentLogin(selectedProvider, profile.id)');

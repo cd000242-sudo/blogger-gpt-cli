@@ -152,8 +152,8 @@ function readQueueJsonStorage(key, fallback = '') {
  * 이 파일을 포함한 일곱 군데가 `=== 'claude' ? 'claude' : 'codex'` 로 접고 있었다.
  * 골라도 연속발행 화면에선 코덱스로 읽혀 라벨·준비확인이 엉뚱한 CLI 를 가리켰다.
  */
-const QUEUE_AGENT_PROVIDERS = ['codex', 'claude', 'gemini'];
-const QUEUE_AGENT_LABELS = { codex: 'Codex', claude: 'Claude Code', gemini: 'Gemini CLI' };
+const QUEUE_AGENT_PROVIDERS = ['codex', 'claude', 'gemini', 'muse-code'];
+const QUEUE_AGENT_LABELS = { codex: 'Codex', claude: 'Claude Code', gemini: 'Gemini CLI', 'muse-code': 'Muse Code' };
 
 function normalizeQueueAgentProvider(value) {
   const raw = String(value || '').trim().toLowerCase();
@@ -626,6 +626,7 @@ const QUEUE_LABELS = {
   },
   thumb: {
     nanobanana: '나노바나나',
+    'muse-code-image': 'Muse Code 구독 이미지',
     'muse-image': 'Muse 이미지',
     nanobanana3: '나노바나나 3',
     nanobanana2: '나노바나나 2.1',
@@ -1530,6 +1531,7 @@ function buildModalHtml() {
                 <option value="dropshot-nanobanana-pro">🍌 리더스 나노바나나 무제한</option>
                 <option value="genspark-image">✨ 젠스파크 AI 이미지 (본인 젠스파크 계정 · 무료 모델)</option>
                 <option value="nanobanana3">🍌 나노바나나 3 (최신 · Gemini API)</option>
+                <option value="muse-code-image">🎨 Muse Code 이미지 · 구독</option>
                 <option value="muse-image">🎨 Muse Image API · 약 14원/장</option>
                 <option value="nanobanana2">🍌 나노바나나 2.1 (Gemini API)</option>
                 <option value="nanobanana">🍌 Nano Banana</option>
@@ -1555,6 +1557,7 @@ function buildModalHtml() {
                 <option value="dropshot-nanobanana-pro">🍌 리더스 나노바나나 무제한</option>
                 <option value="genspark-image">✨ 젠스파크 AI 이미지 (본인 젠스파크 계정 · 무료 모델)</option>
                 <option value="nanobanana3">🍌 나노바나나 3 (최신 · Gemini API)</option>
+                <option value="muse-code-image">🎨 Muse Code 이미지 · 구독</option>
                 <option value="muse-image">🎨 Muse Image API · 약 14원/장</option>
                 <option value="nanobanana2">🍌 나노바나나 2.1 (Gemini API)</option>
                 <option value="nanobanana">🍌 Nano Banana</option>
@@ -1824,6 +1827,7 @@ function buildItemRow(item, idx) {
         <option value="dropshot-nanobanana-pro" ${item.thumb === 'dropshot-nanobanana-pro' ? 'selected' : ''}>리더스 무제한</option>
         <option value="genspark-image" ${item.thumb === 'genspark-image' ? 'selected' : ''}>젠스파크 AI 이미지</option>
         <option value="nanobanana3" ${item.thumb === 'nanobanana3' ? 'selected' : ''}>🍌 나노바나나 3 (최신 · Gemini API)</option>
+        <option value="muse-code-image" ${item.thumb === 'muse-code-image' ? 'selected' : ''}>🎨 Muse Code 이미지 · 구독</option>
         <option value="muse-image" ${item.thumb === 'muse-image' ? 'selected' : ''}>🎨 Muse Image API · 약 14원/장</option>
         <option value="nanobanana2" ${item.thumb === 'nanobanana2' ? 'selected' : ''}>🍌 나노바나나 2.1 (Gemini API)</option>
         <option value="nanobanana" ${item.thumb === 'nanobanana' ? 'selected' : ''}>Nano Banana</option>
@@ -1847,6 +1851,7 @@ function buildItemRow(item, idx) {
         <option value="dropshot-nanobanana-pro" ${item.h2ImageSource === 'dropshot-nanobanana-pro' ? 'selected' : ''}>리더스 무제한</option>
         <option value="genspark-image" ${item.h2ImageSource === 'genspark-image' ? 'selected' : ''}>젠스파크 AI 이미지</option>
         <option value="nanobanana3" ${item.h2ImageSource === 'nanobanana3' ? 'selected' : ''}>🍌 나노바나나 3 (최신 · Gemini API)</option>
+        <option value="muse-code-image" ${item.h2ImageSource === 'muse-code-image' ? 'selected' : ''}>🎨 Muse Code 이미지 · 구독</option>
         <option value="muse-image" ${item.h2ImageSource === 'muse-image' ? 'selected' : ''}>🎨 Muse Image API · 약 14원/장</option>
         <option value="nanobanana2" ${item.h2ImageSource === 'nanobanana2' ? 'selected' : ''}>🍌 나노바나나 2.1 (Gemini API)</option>
         <option value="nanobanana" ${item.h2ImageSource === 'nanobanana' ? 'selected' : ''}>Nano Banana</option>

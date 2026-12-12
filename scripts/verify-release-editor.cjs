@@ -42,6 +42,7 @@ const yaml = require('js-yaml');
     'electron/ui/modules/cardnews.js', 'electron/ui/modules/multi-account.js',
     'electron/ui/modules/publish-queue.js', 'dist/core/cardnews/card-image.js',
     'dist/core/genspark/genspark-image.js', 'dist/core/genspark/genspark-client.js',
+    'dist/core/muse/muse-code.js',
     'dist/core/muse/muse-client.js', 'electron/ui/modules/muse-auth.js',
     'dist/core/final/gemini-engine.js', 'dist/core/final/engine-selection.js',
     'dist/core/final/orchestration.js', 'electron/ui/modules/posting.js',

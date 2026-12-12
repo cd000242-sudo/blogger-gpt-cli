@@ -38,6 +38,35 @@
   }
   window.handleMuseLogin = () => connect('login');
   window.handleMuseCheck = () => connect('check');
+  const codePanels = new Map();
+  async function checkCode(panel, login) {
+    const status = panel.querySelector('[role=status]');
+    panel.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    status.textContent = 'Muse Code 연결 확인 중…';
+    try {
+      const result = await window.blogger.invoke(login ? 'muse-code:login' : 'muse-code:check');
+      status.textContent = result?.code
+        ? 'Meta에 표시된 코드가 ' + result.code + '와 같을 때만 승인한 뒤 구독 확인을 누르세요.'
+        : result?.message || result?.error || 'Muse Code 연결을 확인해 주세요.';
+    } catch { status.textContent = 'Muse Code 연결 실패. 환경설정 → Agent 계정에서 설치와 로그인을 확인해 주세요.'; }
+    finally { panel.querySelectorAll('button').forEach(b => { b.disabled = false; }); }
+  }
+  function refreshCode(host) {
+    let panel = codePanels.get(host);
+    if (!panel && host.value !== 'muse-code-image') return;
+    if (!panel) {
+      panel = document.createElement('details');
+      panel.style.cssText = 'grid-column:1/-1;flex-basis:100%;font-size:12px;line-height:1.7;color:#bae6fd;padding:6px 0';
+      panel.innerHTML = '<summary style="cursor:pointer">Muse Code · 구독 연결</summary><button type="button">Meta 로그인</button> <button type="button">구독 확인</button> <button type="button">설치 안내</button><div role="status">글과 이미지가 구독 한도를 함께 씁니다. 종량제로 전환하지 않습니다.</div>';
+      const [login, check, docs] = panel.querySelectorAll('button');
+      login.onclick = () => checkCode(panel, true);
+      check.onclick = () => checkCode(panel, false);
+      docs.onclick = () => window.blogger.openLink('https://dev.meta.ai/docs/muse-code');
+      host.insertAdjacentElement('afterend', panel);
+      codePanels.set(host, panel);
+    }
+    panel.hidden = host.value !== 'muse-code-image';
+  }
   function createPanel() {
     const panel = document.createElement('details');
     panel.open = true;
@@ -56,6 +85,10 @@
   }
   function refresh() {
     scheduled = false;
+    for (const [host, panel] of codePanels) if (!host.isConnected) { panel.remove(); codePanels.delete(host); }
+    document.querySelectorAll('select').forEach(host => {
+      if (codePanels.has(host) || host.querySelector('option[value="muse-code-image"]')) refreshCode(host);
+    });
     for (const [host, panel] of panels) if (!host.isConnected) { panel.remove(); panels.delete(host); }
     const hosts = [...document.querySelectorAll('select')].filter(el => el.querySelector('option[value="muse-image"],option[value="muse-agent"]'));
     const textHost = document.getElementById('museTextAuth'); if (textHost) hosts.push(textHost);

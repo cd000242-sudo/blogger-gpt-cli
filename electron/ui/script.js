@@ -1964,7 +1964,7 @@ const BATCH_IMAGE_ENGINE_COST = {
   'dropshot-nanobanana-pro': 0,
   'genspark-image': 0,
   'codex-image': 0, // v3.8.768: 본인 ChatGPT 구독 — 이미지당 추가 비용 없음
-  'nanobanana': 52, 'muse-image': 14, 'nanobanana3': 45, 'nanobanana2': 45, 'nanobananapro': 178,
+  'nanobanana': 52, 'muse-code-image': 0, 'muse-image': 14, 'nanobanana3': 45, 'nanobanana2': 45, 'nanobananapro': 178,
   'gptimage1-low': 15, 'gptimage1-medium': 56, 'gptimage1-high': 222,
   'gptimage2-low': 15, 'gptimage2-medium': 56, 'gptimage2-high': 222,
   // v3.8.709: GPT 이미지 2.5 (2026-09-08 출시) — 토큰 단가가 gpt-image-2의 정확히 2배
@@ -2061,7 +2061,7 @@ window.updateBatchImageCost = function () {
   if (compatCard && compatBody) {
     // ✅ 한국어 OK: nanobanana 3종 + gptimage2 (덕테이프) + flow + imagefx + dropshot
     // ⚠️ 자동 영어 변환: prodia / deepinfra / gptimage1 (FLUX/DALL-E 계열은 영어 위주)
-    const koreanOk = ['muse-image', 'nanobanana', 'nanobanana2', 'nanobanana3', 'nanobananapro', 'gptimage2', 'gptimage25flare', 'gptimage25sunburst', 'flow', 'imagefx'];
+    const koreanOk = ['muse-code-image', 'muse-image', 'nanobanana', 'nanobanana2', 'nanobanana3', 'nanobananapro', 'gptimage2', 'gptimage25flare', 'gptimage25sunburst', 'flow', 'imagefx'];
     const isKoreanOk = koreanOk.includes(engine) || /^dropshot/.test(engine);
     if (isKoreanOk) {
       compatCard.style.background = 'rgba(34, 197, 94, 0.10)';
@@ -3378,7 +3378,7 @@ const IMAGE_ENGINE_COST_KRW_PER_IMAGE = {
   'genspark-image': 0,                           // v3.8.761: 젠스파크 본인 계정 — 무료 모델(Nano Banana 2 Flash Lite)
   'codex-image': 0,                              // v3.8.768: Codex 구독 이미지 — 본인 ChatGPT 구독, 이미지당 추가 비용 없음(구독 사용 한도만 씀)
   'nanobanana': 52,                              // $0.039
-  'muse-image': 14, 'nanobanana3': 45, 'nanobanana2': 45,                             // 1K 이미지 출력 $0.0336 · 약 1,340원/USD, 입력·추론 별도 (2026-12-11)
+  'muse-code-image': 0, 'muse-image': 14, 'nanobanana3': 45, 'nanobanana2': 45,                             // 1K 이미지 출력 $0.0336 · 약 1,340원/USD, 입력·추론 별도 (2026-12-11)
   'nanobananapro': 178,                          // $0.134
   'gptimage1': 56,                               // medium 기본 ($0.042)
   'gptimage1-low': 15,                           // $0.011
@@ -7492,12 +7492,13 @@ async function updateAiModelStatus() {
 
     const executionMode = readJsonStorage('leadernamExecutionMode', 'api');
     const agentProviderRaw = readJsonStorage('leadernamActiveAgentProvider', 'codex');
-    const agentProvider = ['codex', 'claude', 'gemini'].includes(agentProviderRaw) ? agentProviderRaw : 'codex';
+    const agentProvider = ['codex', 'claude', 'gemini', 'muse-code'].includes(agentProviderRaw) ? agentProviderRaw : 'codex';
     try { window.applyAgentImageSettingsVisibility?.(); } catch {}
     if (executionMode === 'agent') {
       // v3.8.608: Gemini CLI 추가
       const AGENT_BADGES = {
         claude: { label: 'Claude Code Agent', short: 'Claude Code', emoji: '🟠', color: '#f97316', note: '이미지 생성은 별도 엔진' },
+        'muse-code': { label: 'Muse Code Agent', short: 'Muse Code', emoji: '🎨', color: '#7dd3fc', note: '글과 이미지 구독 한도 공유' },
         gemini: { label: 'Gemini CLI Agent', short: 'Gemini CLI', emoji: '💎', color: '#4285f4', note: '이미지 생성은 별도 엔진' },
       };
       const info = AGENT_BADGES[agentProvider]
@@ -7661,7 +7662,7 @@ function getAgentImageSettingsMode() {
   const executionMode = readAgentModeStorageValue('leadernamExecutionMode', 'api') === 'agent' ? 'agent' : 'api';
   // v3.8.733: 제미나이(gemini)를 코덱스로 접지 않는다 — 표에 있는 값이면 그대로 쓴다
   const providerRaw = String(readAgentModeStorageValue('leadernamActiveAgentProvider', 'codex') || '').toLowerCase();
-  const provider = ['codex', 'claude', 'gemini'].includes(providerRaw) ? providerRaw : 'codex';
+  const provider = ['codex', 'claude', 'gemini', 'muse-code'].includes(providerRaw) ? providerRaw : 'codex';
   return {
     executionMode,
     provider,
@@ -7740,7 +7741,8 @@ function toggleAgentImageNote(id, anchor, locked, message) {
     existing?.remove();
     return;
   }
-  if (!anchor || existing) return;
+  if (existing) { if (existing.textContent !== message) existing.textContent = message; return; }
+  if (!anchor) return;
   const note = document.createElement('div');
   note.id = id;
   note.className = 'agent-image-managed-note';
@@ -7752,6 +7754,7 @@ function applyAgentImageSettingsVisibility(root = document) {
   ensureAgentImageSettingsStyles();
   const mode = getAgentImageSettingsMode();
   const locked = !!mode.codexImageManaged;
+  const museImages = mode.isAgentMode && mode.provider === 'muse-code';
   const lockTitle = 'Agent 모드에서도 이미지는 Orbit 이미지 엔진/API 설정을 사용합니다.';
 
   const selectors = [
@@ -7786,8 +7789,8 @@ function applyAgentImageSettingsVisibility(root = document) {
   toggleAgentImageNote(
     'agentCodexPostingImageNote',
     postingAnchor,
-    locked,
-    'Agent 모드에서도 이미지는 Orbit 이미지 엔진/API로 생성합니다.'
+    locked || museImages,
+    museImages ? 'Muse Code 구독으로 글과 자동 이미지를 생성합니다. 아래 API 엔진 설정은 적용되지 않습니다.' : 'Agent 모드에서도 이미지는 Orbit 이미지 엔진/API로 생성합니다.'
   );
 
   const spiderAnchor = document.querySelector('input[name="swImagePolicy"]')?.closest('div')
@@ -7795,16 +7798,16 @@ function applyAgentImageSettingsVisibility(root = document) {
   toggleAgentImageNote(
     'agentCodexSpiderImageNote',
     spiderAnchor,
-    locked,
-    'Agent 모드에서도 거미줄 이미지는 선택한 Orbit 이미지 엔진/API 설정을 사용합니다.'
+    locked || museImages,
+    museImages ? 'Muse Code 구독으로 글과 자동 이미지를 생성합니다. 아래 API 엔진 설정은 적용되지 않습니다.' : 'Agent 모드에서도 거미줄 이미지는 선택한 Orbit 이미지 엔진/API 설정을 사용합니다.'
   );
 
   const queueAnchor = document.getElementById('pq-current-settings') || document.getElementById('pq-bulk-thumb')?.parentElement;
   toggleAgentImageNote(
     'agentCodexQueueImageNote',
     queueAnchor,
-    locked,
-    'Agent 모드에서도 대기열의 썸네일/본문 이미지 설정을 그대로 사용합니다.'
+    locked || museImages,
+    museImages ? 'Muse Code 구독으로 글과 자동 이미지를 생성합니다. 아래 API 엔진 설정은 적용되지 않습니다.' : 'Agent 모드에서도 대기열의 썸네일/본문 이미지 설정을 그대로 사용합니다.'
   );
 
   const extTrafficAnchor = document.getElementById('extTrafficSubtabNav')
@@ -9227,6 +9230,7 @@ function addKeywordField() {
            <label style="color: rgba(255, 255, 255, 0.8); font-size: 11px; font-weight: 500; min-width: 60px;">썸네일:</label>
            <select class="keyword-thumbnail-select form-input" style="background: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255, 255, 255, 0.3); color: white; backdrop-filter: blur(10px); font-size: 12px; padding: 6px; border-radius: 4px; flex: 1;">
              <option value="nanobanana3" style="background: #667eea; color: white;">🍌 나노바나나 3 (최신 · Gemini API)</option>
+             <option value="muse-code-image" style="background: #667eea; color: white;">🎨 Muse Code 이미지 · 구독</option>
              <option value="muse-image" style="background: #667eea; color: white;">🎨 Muse Image API · 약 14원/장</option>
              <option value="nanobanana2" style="background: #667eea; color: white;">🍌 나노바나나 2.1 (Gemini API)</option>
              <option value="nanobananapro" style="background: #667eea; color: white;">🍌 Nano Banana Pro</option>

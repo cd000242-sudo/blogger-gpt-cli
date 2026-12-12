@@ -90,6 +90,7 @@ export function classifyAgentConnect({ tool, profile, check } = {}) {
   if (tool.upgradeRequired) return 'upgrade';
   if (tool.usable === false || tool.delayed) return 'delayed';
   if (check && check.ready !== true) {
+    if (check.subscriptionRequired) return 'subscription';
     if (check.delayed) return 'delayed';
     if (check.authRequired) return 'login';
   }
@@ -98,6 +99,7 @@ export function classifyAgentConnect({ tool, profile, check } = {}) {
 }
 
 const CONNECT_COPY = {
+  subscription: { text: '로그인 완료 · 구독 한도 없음', tone: 'warn', button: '구독 다시 확인' },
   ready: { text: '연결됨', tone: 'ok', button: '연결 확인' },
   delayed: { text: '확인 지연 — 로그인은 그대로 유지됩니다', tone: 'warn', button: '다시 확인' },
   login: { text: '로그인 필요', tone: 'bad', button: '연결하기' },

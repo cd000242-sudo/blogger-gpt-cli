@@ -50,6 +50,7 @@ export const AGENT_MODELS: Record<string, AgentModelChoice[]> = {
   ],
   // 모델 이름을 실측으로 확인하기 전에는 넣지 않는다 — 없는 모델을 고르게 하면 그 자리에서 죽는다
   gemini: [AGENT_MODEL_DEFAULT],
+  'muse-code': [AGENT_MODEL_DEFAULT, { value: 'muse-spark-1.3', label: 'Muse Spark 1.3', note: 'Muse Code 구독' }],
 };
 
 /** 그 에이전트가 고를 수 있는 목록 (모르는 제공자면 기본값 하나) */

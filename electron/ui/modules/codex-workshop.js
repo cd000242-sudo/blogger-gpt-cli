@@ -29,8 +29,8 @@ const RUN_AGENT_JOB_BTN_ID = 'runCodexAgentJobBtn';
  * 그 꼴은 **세 번째 제공자를 조용히 codex 로 떨어뜨린다** — 골라도 안 바뀌고 에러도 없다.
  * 표를 하나 두고 전부 여기를 지나게 한다.
  */
-const AGENT_PROVIDER_IDS = ['codex', 'claude', 'gemini'];
-const AGENT_PROVIDER_LABELS = { codex: 'Codex', claude: 'Claude Code', gemini: 'Gemini CLI' };
+const AGENT_PROVIDER_IDS = ['codex', 'claude', 'gemini', 'muse-code'];
+const AGENT_PROVIDER_LABELS = { codex: 'Codex', claude: 'Claude Code', gemini: 'Gemini CLI', 'muse-code': 'Muse Code' };
 function normalizeAgentProviderId(value) {
   const raw = String(value || '').toLowerCase();
   return AGENT_PROVIDER_IDS.includes(raw) ? raw : 'codex';
@@ -248,6 +248,15 @@ const AGENT_PROVIDER_META = {
    * 맞는 지적이다. v3.8.608 에서 배지·엔진 선택기에는 넣었는데 **이 표를 안 고쳤다.**
    * 이 표가 없으면 계정을 추가할 화면 자체가 안 그려져서, 골라도 로그인을 할 수 없다.
    */
+  'muse-code': {
+    id: 'muse-code', label: 'Muse Code', title: 'Muse Code 구독 Agent', profileButton: 'Meta 계정 준비',
+    upgradeUrl: 'https://dev.meta.ai/docs/muse-code/subscriptions',
+    planUrl: 'https://dev.meta.ai/docs/muse-code/subscriptions',
+    analyticsUrl: 'https://dev.meta.ai/docs/muse-code/subscriptions',
+    docsUrl: 'https://dev.meta.ai/docs/muse-code',
+    measuredStatus: '연결 확인으로 5시간 및 주간 구독 사용량을 확인할 수 있습니다.',
+    estimateText: '글과 이미지가 같은 구독 한도를 씁니다. 구독이 확인되지 않으면 작업을 중지합니다.',
+  },
   gemini: {
     id: 'gemini',
     label: 'Gemini CLI',
@@ -356,10 +365,7 @@ function saveExecutionPrefs() {
 
 function normalizeAgentProfileSelectionMap(raw) {
   const source = raw && typeof raw === 'object' ? raw : {};
-  return {
-    codex: typeof source.codex === 'string' ? source.codex : '',
-    claude: typeof source.claude === 'string' ? source.claude : '',
-  };
+  return Object.fromEntries(AGENT_PROVIDER_IDS.map(id => [id, typeof source[id] === 'string' ? source[id] : '']));
 }
 
 function getSavedAgentProfileIdMap() {
@@ -626,6 +632,11 @@ function normalizeAgentImageEngine(value = '') {
 }
 
 function getAgentImageEnginesForReadiness(options = {}) {
+  const mode = getAgentImageSettingsMode();
+  if (mode.isAgentMode && mode.provider === 'muse-code') {
+    if (Array.isArray(options.imageEngines)) return options.imageEngines.some(v => !['custom','none','skip'].includes(v)) ? ['muse-code-image'] : [];
+    return mode.imagePolicy === 'none' ? [] : ['muse-code-image'];
+  }
   const configured = Array.isArray(options.imageEngines) ? options.imageEngines : null;
   if (configured) {
     return [...new Set(configured.map(normalizeAgentImageEngine).filter(Boolean))];
@@ -649,6 +660,7 @@ function getAgentImageEnginesForReadiness(options = {}) {
 function getAgentImageEngineMeta(engine = '') {
   const normalized = normalizeAgentImageEngine(engine);
   if (/^dropshot/.test(normalized)) return { kind: 'dropshot', label: 'Dropshot 이미지', action: 'dropshot-login' };
+  if (normalized === 'muse-code-image') return { kind:'muse-code', label:'Muse Code 구독 이미지', action:'muse-code-login' };
   if (normalized === 'muse-image') return { kind: 'muse', label: 'Muse 이미지', action: 'muse-login' };
   if (normalized === 'genspark-image') return { kind: 'genspark', label: '젠스파크 이미지', action: 'genspark-login' };
   if (normalized === 'codex-image') return { kind: 'codex-image', label: 'Codex 구독 이미지', action: 'agent-login' };
@@ -706,6 +718,10 @@ async function verifyAgentImageIntegration(engine) {
     } catch (error) {
       return createAgentReadinessCheck(`image:${normalized}`, meta.label, false, `확인 실패: ${error?.message || error}`, meta.action);
     }
+  }
+  if (meta.kind === 'muse-code') {
+    const result = await bridge?.invoke?.('muse-code:check');
+    return createAgentReadinessCheck('image:muse-code-image', meta.label, !!result?.ready, result?.message || 'Muse Code 연결 확인 실패', result?.ready ? '' : meta.action);
   }
   if (meta.kind === 'muse') {
     try {
@@ -1184,7 +1200,7 @@ function renderEntryStatus() {
     const ready = isAgentProfileReady(profile);
     statusEl.className = `codex-workshop-status ${ready ? 'is-ready' : 'is-muted'}`;
     statusEl.textContent = `${agentProviderLabel(provider)} Agent 모드 · ${ready ? '로그인 완료' : getProviderLoginLabel(provider, profile)} · ${status.currentName || '3개월 이상'}`;
-    button.textContent = ready ? `${provider === 'claude' ? 'Claude' : 'Codex'} 작업실 열기` : 'Agent 로그인 필요';
+    button.textContent = ready ? `${agentProviderLabel(provider)} 작업실 열기` : 'Agent 로그인 필요';
     button.disabled = false;
     return;
   }
@@ -1550,7 +1566,7 @@ function renderAgentImageSettingsPanel(provider) {
   const settings = loadAgentImageSettings();
   const disabled = false;
   const disabledAttr = disabled ? 'disabled aria-disabled="true"' : '';
-  const note = provider === 'claude'
+  const note = provider === 'muse-code' ? '썸네일과 소제목 이미지를 Muse Code 구독으로 생성합니다.' : provider === 'claude'
     ? 'Claude Code는 글만 생성합니다. 실제 이미지는 선택한 앱 이미지 엔진/API로 별도 생성합니다.'
     : 'Codex는 글만 생성합니다. 실제 이미지는 선택한 앱 이미지 엔진/API로 별도 생성합니다.';
 
@@ -1619,6 +1635,7 @@ function renderAgentProviderPanel() {
         ${allowed ? '' : `<span class="agent-mode-pill is-locked">${state.agentStatus?.ok === true ? '등급 부족' : '확인 중…'}</span>`}
       </div>
 
+      ${provider === 'muse-code' ? '<p>글과 자동 이미지는 Muse Code 구독으로 생성합니다. API 키 없이 Meta 계정으로 로그인하세요. 구독이 없거나 한도를 소진하면 중지합니다.</p>' : ''}
       <div class="agent-connect-row">
         <button type="button" class="agent-mode-primary-action" data-agent-connect="${escapeHtml(provider)}" ${connect.disabled ? 'disabled' : ''}>${escapeHtml(connect.buttonLabel)}</button>
       </div>
@@ -1635,7 +1652,7 @@ function renderAgentProviderPanel() {
             </div>
               <div>
                 <strong>공식 사용량 기준</strong>
-                <span>${provider === 'claude' ? '5시간 세션/동적 제한' : 'Plus/Pro 또는 Workspace Analytics'}</span>
+                <span>${provider === 'muse-code' ? '5시간 · 주간 공유 한도' : provider === 'claude' ? '5시간 세션/동적 제한' : 'Plus/Pro 또는 Workspace Analytics'}</span>
               </div>
             <div>
               <strong>이 앱 작업 기록</strong>
@@ -1659,7 +1676,7 @@ function renderAgentProviderPanel() {
           </div>
 
           <!-- v3.8.282: 플랜별 글 작성 가능 수 — 도구 선택 도움 -->
-          ${provider === 'claude' ? `
+          ${provider === 'muse-code' ? '' : provider === 'claude' ? `
           <div style="margin-top:14px;padding:14px;background:rgba(34,197,94,0.05);border:1px solid rgba(34,197,94,0.25);border-radius:10px;">
             <div style="font-size:13px;font-weight:800;color:#86efac;margin-bottom:10px;">📊 Claude Code 플랜별 글 작성 가능 수 (v3.8.281 single shot 기준)</div>
             <table style="width:100%;border-collapse:collapse;font-size:11px;">
@@ -1746,7 +1763,7 @@ function renderAgentProviderPanel() {
           ${provider === 'gemini' ? '' : `
           <!-- v3.8.766: 복사하지 않고 이 PC 로그인 폴더를 그대로 쓴다(복사본은 1회용 토큰 때문에 죽었다). 기본 선택지라 맨 앞에 둔다. -->
           <button type="button" class="agent-mode-primary-action" data-agent-import-system="${escapeHtml(provider)}">PC 로그인 그대로 쓰기</button>`}
-          <details class="agent-mode-advanced">
+          <details class="agent-mode-advanced" ${provider === 'muse-code' ? 'hidden' : ''}>
             <summary>고급</summary>
             <button type="button" class="agent-mode-primary-action" data-agent-add-account="${escapeHtml(provider)}">따로 쓸 계정 만들기</button>
           </details>
@@ -1880,6 +1897,7 @@ function getAgentReadinessActionLabel(check = {}) {
   if (action === 'agent-login') return 'Agent 로그인하기';
   if (action === 'agent-recheck') return '다시 확인';
   if (action === 'dropshot-login') return 'Dropshot 로그인/연동';
+  if (action === 'muse-code-login') return 'Muse Code 연결';
   if (action === 'muse-login') return '뮤즈 API 설정';
   if (action === 'genspark-login') return '젠스파크 로그인하기';
   if (action === 'flow-login') return 'Flow 로그인하기';
@@ -1919,6 +1937,7 @@ async function openAgentIntegrationFix(check = {}) {
     }
     return;
   }
+  if (action === 'muse-code-login') { await connectAgent('muse-code'); return; }
   if (action === 'muse-login') { await window.handleMuseLogin?.(); return; }
   if (action === 'genspark-login') {
     if (typeof window.handleGensparkLogin === 'function') {
@@ -2079,6 +2098,7 @@ async function setExecutionMode(mode) {
 function setAgentProvider(provider) {
   state.activeAgentProvider = normalizeAgentProviderId(provider);
   state.executionReadiness = null;
+  queueMicrotask(() => window.applyAgentImageSettingsVisibility?.());
   state.articleTask = '';
   state.imageTask = '';
   if (state.payload) {
@@ -2196,7 +2216,7 @@ function renderAgentSettingsSection() {
 
   if (description) {
     description.textContent = state.executionMode === 'agent'
-      ? 'Agent 모드가 선택되어 아래 AI 텍스트 엔진과 API 키 입력칸은 숨겨집니다. Codex와 Claude Code는 아래에서 하나만 선택해 사용합니다.'
+      ? 'Agent 모드가 선택되어 아래 AI 텍스트 엔진과 API 키 입력칸은 숨겨집니다. 아래에서 에이전트를 선택하세요.'
       : 'API 키 모드가 선택되었습니다. 아래 API 키 입력칸과 기존 모델 선택 UI를 사용합니다.';
   }
 
@@ -2265,7 +2285,7 @@ function ensureAgentSettingsSection() {
       <div class="agent-mode-execution-panel" id="agentExecutionPanel">
         <div class="agent-mode-panel-title">
           <strong>Agent 구독형</strong>
-          <span>3개월 이상 코드에서 Codex · Claude Code · Gemini CLI 구독 계정으로 실행합니다. API 키 입력칸은 꺼집니다.</span>
+          <span>3개월 이상 코드에서 Codex · Claude Code · Gemini CLI · Muse Code 구독 계정으로 실행합니다. API 키 입력칸은 꺼집니다.</span>
         </div>
         <div class="agent-mode-tool-row" id="agentModeToolStatus"></div>
         <!-- v3.8.612: 탭도 표를 돌며 그린다. 손으로 적어 두면 제공자가 늘어도 화면은 그대로다 -->
@@ -2471,7 +2491,9 @@ function buildCodexImageTask(payload = {}) {
   const imagePolicy = getPayloadImagePolicy(payload);
   const thumbnailTextIncluded = payload.thumbnailTextIncluded !== false && payload.thumbnailIncludeText !== false;
   const references = getReferenceLines(payload);
-  const imageCapabilityNote = '중요: Agent는 실제 이미지를 생성하지 않습니다. 실제 이미지는 Orbit 앱의 이미지 엔진/API(GPT Image, Gemini Image, Leonardo, Flow 등)로 별도 생성하고, Agent는 이미지 프롬프트/구도/alt/삽입 위치만 설계합니다.';
+  const imageCapabilityNote = provider === 'muse-code'
+    ? '본문 작성 단계에서는 이미지 위치와 설명만 설계합니다. 본문을 완성하면 Orbit이 선택한 범위에 따라 Muse Code 구독으로 이미지를 요청합니다.'
+    : '중요: Agent는 실제 이미지를 생성하지 않습니다. 실제 이미지는 Orbit 앱의 이미지 엔진/API(GPT Image, Gemini Image, Leonardo, Flow 등)로 별도 생성하고, Agent는 이미지 프롬프트/구도/alt/삽입 위치만 설계합니다.';
 
   return `${agentLabel} 이미지 작업 지시서
 
@@ -2968,6 +2990,7 @@ function ensureStyles() {
     }
     .agent-mode-mode-switch,
     .agent-provider-tabs {
+      flex-wrap: wrap;
       display: flex;
       gap: 8px;
       padding: 4px;
@@ -3670,7 +3693,7 @@ function renderAgentProfileSelect() {
   const previous = select.value;
 
   if (!profiles.length) {
-    writeIfChanged(select, `<option value="">${state.activeAgentProvider === 'claude' ? 'Claude' : 'Codex'} 계정 준비 중</option>`);
+    writeIfChanged(select, `<option value="">${agentProviderLabel(state.activeAgentProvider)} 계정 준비 중</option>`);
     select.disabled = true;
     return;
   }
@@ -3803,8 +3826,8 @@ async function createAgentProfile(provider, options = {}) {
       modalSelect.value = result.profile.id;
       renderAgentProfileSelect();
     }
-    setSettingsStatus(`${provider === 'claude' ? 'Claude' : 'Codex'} 계정 준비가 끝났습니다. 로그인 창에서 구독 계정으로 로그인하세요.`);
-    addLog(`${provider === 'claude' ? 'Claude' : 'Codex'} 계정 준비가 끝났습니다. 로그인 창에서 공식 로그인을 진행하세요.`, 'success');
+    setSettingsStatus(`${agentProviderLabel(provider)} 계정 준비가 끝났습니다. 로그인 창에서 구독 계정으로 로그인하세요.`);
+    addLog(`${agentProviderLabel(provider)} 계정 준비가 끝났습니다. 로그인 창에서 공식 로그인을 진행하세요.`, 'success');
     return result.profile || null;
   } catch (error) {
     console.error('[CODEX-WORKSHOP] create agent profile failed:', error);
@@ -3886,7 +3909,7 @@ async function verifyActiveAgentLogin(options = {}) {
   await loadAgentModeStatus(!state.agentStatus);
   const profile = getSelectedAgentProfile();
   // v3.8.612: 자기 자신을 참조하던 줄을 되돌린다 (아래 주석 참고)
-  const provider = normalizeAgentProviderId(profile?.provider);
+  const provider = normalizeAgentProviderId(profile?.provider || state.activeAgentProvider);
   if (!profile) {
     const message = `${agentProviderLabel(provider)} 로그인 계정을 찾지 못했습니다. 환경설정에서 로그인 창 열기로 구독 계정을 먼저 연결해주세요.`;
     if (options.showStatus) {
@@ -3935,6 +3958,11 @@ function startAgentLoginPolling(provider = state.activeAgentProvider, profileId 
         return;
       }
 
+      if (normalizedProvider === 'muse-code' && (result?.subscriptionRequired || result?.quotaExceeded)) {
+        stopAgentLoginPolling();
+        setSettingsStatus(result.message, 'warning');
+        return;
+      }
       if (Date.now() - state.loginPollStartedAt > 5 * 60 * 1000) {
         stopAgentLoginPolling();
         setSettingsStatus(`${label} 로그인 완료를 아직 확인하지 못했습니다. 브라우저 로그인이 끝났다면 상태 새로고침을 한 번 눌러주세요.`, 'error');
@@ -4103,6 +4131,7 @@ async function connectAgent(provider = state.activeAgentProvider, button = null)
     },
     startLogin: async (profileId) => {
       const started = await call('startAgentLogin', 'agent-mode:start-login', { id: profileId, provider: normalized });
+      if (normalized === 'muse-code' && started?.code) alert('Meta 화면의 코드가 ' + started.code + '와 일치할 때만 승인해 주세요.');
       return { ok: started?.ok === true, message: started?.error };
     },
     verifyAnswer: () => call('verifyAgentAnswer', 'agent-mode:verify-answer', { provider: normalized }),
@@ -4225,7 +4254,7 @@ async function installAgentTool(provider = state.activeAgentProvider, triggerBut
     // v3.8.755: 원클릭 — 설치가 확인되면 로그인 창까지 이어서 연다
     if (finalVerified && options.thenLogin !== false) {
       // 할 일은 맨 위 상태 줄에 — 로그 상자 아래쪽은 스크롤해야 보여 시니어 고객이 놓친다(실제 화면 확인)
-      const account = normalizedProvider === 'codex' ? 'ChatGPT' : normalizedProvider === 'gemini' ? 'Google' : 'Claude';
+      const account = normalizedProvider === 'codex' ? 'ChatGPT' : normalizedProvider === 'muse-code' ? 'Meta' : normalizedProvider === 'gemini' ? 'Google' : 'Claude';
       updateAgentInstallModal({
         label,
         status: `${label} 설치 완료! 곧 열리는 브라우저에서 ${account} 계정으로 로그인만 해주세요.`,
@@ -4333,6 +4362,7 @@ async function startAgentLogin(provider = state.activeAgentProvider, profileId =
       return;
     }
 
+    if (normalizedProvider === 'muse-code' && result.code) alert('Meta 화면의 코드가 ' + result.code + '와 일치할 때만 승인해 주세요.');
     const commandEl = $(AGENT_LOGIN_COMMAND_ID);
     if (commandEl) commandEl.value = result.command || profile.loginCommand || '';
     const settingsCommandEl = $('agentModeSettingsLoginCommand');
@@ -4392,6 +4422,11 @@ async function runAgentJob({ payload: inputPayload = null, button = null, source
   if (!profile) {
     throw new Error('Agent 계정 준비에 실패했습니다. 먼저 로그인 창 열기로 구독 계정 로그인을 진행해주세요.');
   }
+  if (profile.provider === 'muse-code' && !isAgentProfileReady(profile)) {
+    const status = await checkAgentLoginStatus(profile.provider, profile.id, {verify:true});
+    if (!status?.ready) throw new Error(status?.message || 'Muse Code 구독을 확인해 주세요.');
+    profile = status.profile;
+  }
   if (!isAgentProfileReady(profile)) {
     const providerLabel = agentProviderLabel(state.activeAgentProvider);
     setSettingsStatus(`${providerLabel} 로그인 완료가 필요합니다. 로그인 성공이 자동으로 감지됩니다.`, 'error');
@@ -4426,7 +4461,7 @@ async function runAgentJob({ payload: inputPayload = null, button = null, source
   state.imageTask = editedImageTask || buildCodexImageTask(payload);
   setModalValues();
   if (source === 'posting') {
-    updateAgentProgress(38, 'Agent 글 생성 지시서와 API 이미지 프롬프트 지시서를 준비했습니다.');
+    updateAgentProgress(38, '글 작성 지시서와 이미지 설정을 준비했습니다.');
   }
 
   const providerLabel = agentProviderLabel(profile.provider);
@@ -4439,13 +4474,13 @@ async function runAgentJob({ payload: inputPayload = null, button = null, source
 
   const api = getBridgeApi();
   if (source === 'posting') {
-    updateAgentProgress(46, `${providerLabel}가 글 본문을 생성 중입니다. 이미지는 이후 Orbit API 엔진으로 생성합니다.`);
+    updateAgentProgress(46, `${providerLabel}가 글 본문을 생성 중입니다. 이미지는 글 완성 후 생성합니다.`);
   }
 
   const request = {
     profileId: profile.id,
     provider: profile.provider,
-    payload,
+    payload: profile.provider === 'muse-code' ? { ...payload, agentModel: getAgentModel(profile.provider) } : payload,
     articleTask: state.articleTask,
     imageTask: state.imageTask,
     title: topic,
@@ -4514,6 +4549,7 @@ async function runAgentJob({ payload: inputPayload = null, button = null, source
     updateAgentProgress(72, `Agent 산출물 회수 (${plainLen.toLocaleString()}자, H2 ${h2Count}개)`, plainLen < 3000 ? 'warning' : 'success');
   }
 
+  if (profile.provider === 'muse-code' && (plainLen < 3000 || h2Count < 3)) throw new Error('Muse Code 본문이 짧거나 소제목이 부족합니다. 자동 재생성과 발행을 중지했습니다.');
   if (plainLen < 3000 || h2Count < 3) {
     addLog(`⚠️ Agent 본문이 짧습니다 (${plainLen}자 / H2 ${h2Count}개) — 자동 재호출 시도`, 'warning');
     setAgentRunStatus(`🔄 본문 부족 (${plainLen}자) — 더 풍부하게 재시도`, 'warning');
@@ -4562,7 +4598,7 @@ async function runAgentJob({ payload: inputPayload = null, button = null, source
     }
   }
 
-  const imageEnhancement = await enhanceCodexAgentImages(content, payload, result.title || topic);
+  const imageEnhancement = await enhanceCodexAgentImages(content, { ...payload, agentProvider: profile.provider }, result.title || topic);
   content = imageEnhancement.content || content;
 
   const pasteEl = $('codexResultPaste');
@@ -4574,7 +4610,7 @@ async function runAgentJob({ payload: inputPayload = null, button = null, source
   state.payload = { ...state.payload, agentJobId: adoptedJobId };
   await applyCodexResult({ thumbnailUrl: imageEnhancement.thumbnailUrl || '' });
   if (source === 'posting') {
-    updateAgentProgress(82, 'Agent 글과 API 이미지를 미리보기에 적용했습니다. 발행 단계로 넘어갑니다.', 'success');
+    updateAgentProgress(82, '생성 결과를 미리보기에 적용했습니다. 발행 단계로 넘어갑니다.', 'success');
   }
 
   return {
@@ -4828,11 +4864,13 @@ async function generateAgentImage(engine, prompt, includeText, label, sectionIma
     });
     const url = getImageResultUrl(result);
     if (!url) {
+      if (engine === 'muse-code-image') throw new Error(result?.error || 'Muse Code에서 이미지를 받지 못했습니다.');
       addLog(`${label} 이미지 생성 실패: ${result?.error || '이미지 URL 없음'}`, 'warning');
       return '';
     }
     return url;
   } catch (error) {
+    if (engine === 'muse-code-image') throw error;
     addLog(`${label} 이미지 생성 실패: ${error?.message || error}`, 'warning');
     return '';
   }
@@ -4842,9 +4880,12 @@ async function enhanceCodexAgentImages(html, payload = {}, title = '') {
   const policy = getPayloadImagePolicy(payload);
   if (policy === 'none') return { content: html, thumbnailUrl: '' };
 
-  const provider = state.activeAgentProvider || 'codex';
-  const providerLabel = agentProviderLabel(provider);
-  addLog(`🎨 ${providerLabel} Agent는 글만 생성합니다. 이미지는 Orbit 이미지 엔진/API로 생성합니다.`, 'info');
+  const provider = payload.agentProvider || state.activeAgentProvider;
+  if (provider === 'muse-code') {
+    payload = { ...payload, thumbnailMode:'muse-code-image', h2ImageSource:'muse-code-image' };
+    if (payload.customThumbnail && !payload.preGeneratedThumbnail) payload.preGeneratedThumbnail = typeof payload.customThumbnail === 'string' ? {dataUrl:payload.customThumbnail} : payload.customThumbnail;
+  }
+  addLog(provider === 'muse-code' ? 'Muse Code 구독으로 이미지를 생성합니다.' : '이미지는 Orbit 이미지 엔진/API로 생성합니다.', 'info');
   return await enhanceCodexAgentImages_LEGACY_DISPATCHER(html, payload, title);
 }
 
@@ -4919,11 +4960,12 @@ async function enhanceCodexAgentImages_LEGACY_DISPATCHER(html, payload = {}, tit
         thumbnailEngine,
         buildAgentThumbnailPrompt(title || topic, topic, thumbnailTextIncluded),
         thumbnailTextIncluded,
-        '썸네일'
+        '썸네일',
+        thumbnailEngine === 'muse-code-image' && thumbnailTextIncluded ? (payload.customThumbnailText || title || topic) : ''
       );
     }
     if (thumbnailUrl) {
-      addLog(payload?.preGeneratedThumbnail ? '내 폴더 썸네일을 적용했습니다.' : 'Agent 글용 썸네일 이미지를 앱 이미지 엔진/API로 생성했습니다.', 'success');
+      addLog(payload?.preGeneratedThumbnail ? '내 폴더 썸네일을 적용했습니다.' : 'Agent 글용 썸네일 이미지를 생성했습니다.', 'success');
       appendAgentGeneratedImagePreview({ url: thumbnailUrl, label: payload?.preGeneratedThumbnail ? '썸네일 (내 폴더)' : '썸네일' });
     }
   }
@@ -4989,6 +5031,7 @@ async function enhanceCodexAgentImages_LEGACY_DISPATCHER(html, payload = {}, tit
       addLog(`Agent H2 이미지 ${inserted}장을 본문에 삽입했습니다.`, 'success');
     }
   } catch (error) {
+    if (h2Engine === 'muse-code-image') throw error;
     addLog(`Agent H2 이미지 후처리 실패: ${error?.message || error}`, 'warning');
   }
 
@@ -5037,10 +5080,10 @@ export async function openCodexWorkshopPanel() {
     const titleEl = $('codexWorkshopTitle');
     const subtitleEl = $('codexWorkshopSubtitle');
     if (titleEl) titleEl.textContent = `${providerLabel} 작업실`;
-    if (subtitleEl) subtitleEl.textContent = `${providerLabel}가 현재 앱 설정을 읽고 발행 가능한 글을 생성합니다. 이미지는 Orbit 이미지 엔진/API가 처리합니다.`;
+    if (subtitleEl) subtitleEl.textContent = `${providerLabel}가 현재 앱 설정을 읽고 발행 가능한 글을 생성합니다. 이미지는 생성 범위 설정을 따릅니다.`;
 
     $(MODAL_ID)?.classList.add('is-open');
-    addLog(`${state.activeAgentProvider === 'claude' ? 'Claude' : 'Codex'} 작업실 지시서를 현재 설정 기준으로 준비했습니다.`, 'info');
+    addLog(`${agentProviderLabel(state.activeAgentProvider)} 작업실 지시서를 현재 설정 기준으로 준비했습니다.`, 'info');
   } catch (error) {
     console.error('[CODEX-WORKSHOP] open failed:', error);
     alert(`Codex 작업실을 열 수 없습니다: ${error?.message || error}`);

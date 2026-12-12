@@ -18,7 +18,7 @@ export interface AgentProfileLike {
   rejectedAuthStamp?: string;
 }
 
-const SYSTEM_HOME_PROVIDERS = new Set(['codex', 'claude']);
+const SYSTEM_HOME_PROVIDERS = new Set(['codex', 'claude', 'muse-code']);
 
 export function usesSystemHome(profile: Pick<AgentProfileLike, 'provider' | 'useSystemHome'>): boolean {
   return profile.useSystemHome === true && SYSTEM_HOME_PROVIDERS.has(profile.provider);

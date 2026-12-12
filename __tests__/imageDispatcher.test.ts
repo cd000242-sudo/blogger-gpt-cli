@@ -17,6 +17,7 @@ jest.mock('../src/thumbnail', () => ({
   makeProdiaThumbnail: jest.fn(),
   makeLeonardoPhoenixImage: jest.fn(),
 }));
+jest.mock('../src/core/muse/muse-code', () => ({ generateMuseCodeImage: jest.fn() }));
 jest.mock('../src/core/muse/muse-client', () => ({ generateMuseImage: jest.fn() }));
 jest.mock('../src/core/flowGenerator', () => ({
   makeFlowImage: jest.fn(),
@@ -74,6 +75,7 @@ import {
 } from '../src/thumbnail';
 import { makeFlowImage } from '../src/core/flowGenerator';
 import { makeDropshotImage } from '../src/core/dropshotGenerator';
+import { generateMuseCodeImage } from '../src/core/muse/muse-code';
 import { generateMuseImage } from '../src/core/muse/muse-client';
 
 const mockNano = makeNanoBananaProThumbnail as jest.MockedFunction<typeof makeNanoBananaProThumbnail>;
@@ -88,6 +90,24 @@ beforeEach(() => {
   jest.clearAllMocks();
   delete process.env['STRICT_H2_IMAGE_ENGINE'];
   delete process.env['STRICT_THUMBNAIL_ENGINE'];
+});
+
+describe('Muse Code subscription images', () => {
+  it('dispatches H2 and thumbnail requests with no API calls', async () => {
+    (generateMuseCodeImage as jest.Mock).mockResolvedValue('data:image/png;base64,TEST');
+    expect((await dispatchH2ImageGeneration('muse-code-image','coffee','coffee')).source).toBe('Muse Code');
+    expect((await dispatchThumbnailGeneration('muse-code-image','아침 커피','coffee')).source).toBe('Muse Code');
+    expect(generateMuseCodeImage).toHaveBeenNthCalledWith(1, expect.stringContaining('No text'), undefined);
+    expect(generateMuseCodeImage).toHaveBeenNthCalledWith(2, expect.stringContaining('아침 커피'), undefined);
+    expect(generateMuseImage).not.toHaveBeenCalled();
+  });
+  it('stops on a subscription error without retry or pay-as-you-go', async () => {
+    (generateMuseCodeImage as jest.Mock).mockRejectedValue(new Error('구독 한도'));
+    expect((await dispatchH2ImageGeneration('muse-code-image','coffee','coffee')).ok).toBe(false);
+    expect((await dispatchThumbnailGeneration('muse-code-image','coffee','coffee')).ok).toBe(false);
+    expect(generateMuseCodeImage).toHaveBeenCalledTimes(2);
+    for (const api of [generateMuseImage, mockNano, mockGpt, mockLeonardo]) expect(api).not.toHaveBeenCalled();
+  });
 });
 
 describe('Muse account image engine', () => {

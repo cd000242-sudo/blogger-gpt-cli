@@ -1987,8 +1987,9 @@ ${tail}
             spiderStage = 'image';
             // v3.8.6: 이미지 정책 적용 — 썸네일 + H2별 이미지 생성 + HTML 삽입
             const imagePolicy = (payload.imagePolicy || 'all').toLowerCase();
-            const thumbEngine = (payload.imageThumbnailEngine || 'nanobanana2').toLowerCase();
-            const h2Engine = (payload.imageH2Engine || 'nanobanana2').toLowerCase();
+            const museImages = spiderEngine.mode === 'agent' && agentProvider === 'muse-code';
+            const thumbEngine = museImages && payload.imageThumbnailEngine !== 'none' ? 'muse-code-image' : (payload.imageThumbnailEngine || 'nanobanana2').toLowerCase();
+            const h2Engine = museImages && payload.imageH2Engine !== 'none' ? 'muse-code-image' : (payload.imageH2Engine || 'nanobanana2').toLowerCase();
             const queueImageToken = typeof payload.queueImageToken === 'string' ? payload.queueImageToken : '';
             // v3.8.7: 텍스트 포함 옵션 → prompt에 직접 지시
             // v3.8.35: 한국어 지시문 시도 → 이미지에 지시문 자체가 글자로 박히는 역효과 발견.
@@ -2129,7 +2130,7 @@ ${tail}
                              * 발행 횟수 자체는 enforceFreeTier(3회)가 별도로 막으므로,
                              * 여기서 허용해도 무료로 무제한 쓸 수 있게 되지 않는다.
                              */
-                            const thumbResult = await dispatchThumbnailGeneration(thumbEngine, title + textTail, title, undefined, { allowFreeTrialPublishing: true });
+                            const thumbResult = await dispatchThumbnailGeneration(thumbEngine, museImages ? title : title + textTail, title, undefined, { allowFreeTrialPublishing: true, ...(museImages ? { thumbnailNoText: !imageIncludeText } : {}) });
                             if (thumbResult && thumbResult.ok && (thumbResult.dataUrl || thumbResult.url)) {
                                 const rawThumb = thumbResult.dataUrl || thumbResult.url || '';
                                 // v3.8.123: dataURL/임시 CDN URL → 영구 후보 URL 변환 (WP 미디어 우선)
@@ -2234,7 +2235,7 @@ ${tail}
                                     continue;
                                 }
                                 // v3.8.449: 썸네일과 같은 이유로 본문 이미지도 체험 발행 컨텍스트다 (위 주석 참고)
-                                const h2Result = await dispatchH2ImageGeneration(h2Engine, h2Text + textTail, h2Text, undefined, undefined, { allowFreeTrialPublishing: true });
+                                const h2Result = await dispatchH2ImageGeneration(h2Engine, h2Text + textTail, h2Text, undefined, undefined, { allowFreeTrialPublishing: true, ...(museImages ? { sectionImageText: imageIncludeText, sectionImageTitle: h2Text } : {}) });
                                 const hasDataUrl = !!(h2Result && (h2Result.dataUrl || h2Result.url));
                                 console.log(`[INTERNAL-CONSISTENCY] 🖼️ H2 ${idx1} 결과: ok=${h2Result && h2Result.ok}, hasDataUrl=${hasDataUrl}, source=${h2Result && h2Result.source}, error=${h2Result && h2Result.error ? String(h2Result.error).substring(0, 100) : 'none'}`);
                                 if (h2Result && h2Result.ok && hasDataUrl) {
@@ -4499,6 +4500,10 @@ async function runAgentTextTask(providerId, prompt, log, opts) {
     });
     if (!profile) {
         throw new Error(`에이전트 "${providerId}" 로그인이 없습니다. 환경설정 → Agent 계정에서 로그인해 주세요.`);
+    }
+    if (profile.provider === 'muse-code') {
+        const model = require('../dist/core/agent-models').normalizeAgentModel(profile.provider, opts?.model);
+        return museCode().generateMuseCodeText([opts?.systemPrompt, prompt].filter(Boolean).join('\n'), model);
     }
     const command = resolveAgentBinaryCommand(profile.provider);
     /** 프롬프트를 뺀 나머지 인자 — 프롬프트는 아래에서 명령줄이나 표준입력으로 붙인다 */
@@ -8853,6 +8858,7 @@ electron_1.ipcMain.handle('is-developer-mode', async () => {
 electron_1.ipcMain.handle('is-packaged', async () => {
     return { ok: true, isPackaged: electron_1.app.isPackaged };
 });
+function museCode() { return require('../dist/core/muse/muse-code'); }
 /**
  * 🤖 v3.8.608 — 에이전트 제공자 표.
  *
@@ -8873,6 +8879,7 @@ electron_1.ipcMain.handle('is-packaged', async () => {
 const AGENT_PROVIDERS = {
     codex: { binary: 'codex', label: 'Codex', envVar: 'CODEX_HOME', accountFallback: 'Codex 구독 계정' },
     claude: { binary: 'claude', label: 'Claude Code', envVar: 'CLAUDE_CONFIG_DIR', accountFallback: 'Claude 구독 계정' },
+    'muse-code': { binary: 'muse', label: 'Muse Code', envVar: 'MUSE_AUTH_PATH', accountFallback: 'Meta 구독 계정' },
     gemini: { binary: 'gemini', label: 'Gemini CLI', envVar: 'GEMINI_CLI_HOME', accountFallback: 'Gemini 구독 계정' },
 };
 /** 제공자 정보 — 모르는 값이 와도 codex 로 떨어뜨리지 않고 표에서 찾는다 */
@@ -9039,6 +9046,8 @@ function quotePowerShell(value) {
     return `'${value.replace(/'/g, "''")}'`;
 }
 function buildAgentLoginCommand(profile) {
+    if (profile.provider === 'muse-code')
+        return 'Muse Code · Meta 계정으로 로그인';
     const dir = quotePowerShell(profile.profileDir);
     // v3.8.766: 이 PC 로그인을 그대로 쓰는 프로필은 폴더를 바꾸지 않는다(터미널과 같은 폴더에 로그인)
     const home = (name) => ((0, agent_profile_state_1.usesSystemHome)(profile) ? '' : `$env:${name}=${dir}; `);
@@ -9049,6 +9058,8 @@ function buildAgentLoginCommand(profile) {
 }
 /** 이 PC 의 로그인 폴더 (Codex: CODEX_HOME 또는 ~/.codex, Claude: CLAUDE_CONFIG_DIR 또는 ~/.claude). 함수 선언이라 위치와 무관하게 쓸 수 있다. */
 function agentSystemHomeDir(provider) {
+    if (provider === 'muse-code')
+        return path.join(process.env.XDG_CONFIG_HOME || path.join(electron_1.app.getPath('home'), '.config'), 'muse');
     if (provider === 'codex')
         return process.env['CODEX_HOME'] || path.join(electron_1.app.getPath('home'), '.codex');
     if (provider === 'claude')
@@ -9099,6 +9110,8 @@ function decodeJwtPayloadEmail(token) {
 /** Who is logged in, remembered per profile until the login file changes (the status query runs often). */
 const agentIdentityMemo = (0, agent_probe_cache_1.createStampedMemo)();
 function extractAgentLoginIdentity(profile) {
+    if (profile.provider === 'muse-code')
+        return null;
     const root = agentAuthDir(profile);
     if (!root || !fs.existsSync(root))
         return null;
@@ -9356,6 +9369,8 @@ function refreshAgentProfileStatuses() {
     const now = new Date().toISOString();
     const next = profiles.map((profile) => {
         // v3.8.766: "인증 파일이 있다"는 서버가 거절한 판정을 되돌리지 못한다(decideRefreshedStatus)
+        if (profile.provider === 'muse-code')
+            return profile; // usage is authoritative, never infer subscription from files
         const hasEvidence = hasAgentAuthEvidence(profile);
         const status = (0, agent_profile_state_1.decideRefreshedStatus)(profile, hasEvidence, hasEvidence ? readAgentAuthStamp(profile) : '');
         if (profile.status === status)
@@ -10299,7 +10314,10 @@ function writeAgentJobFiles(jobDir, request, profile) {
     const resultDir = path.join(jobDir, 'result');
     fs.mkdirSync(resultDir, { recursive: true });
     fs.writeFileSync(path.join(jobDir, 'instructions.md'), buildAgentJobInstructions(request, profile), 'utf-8');
-    fs.writeFileSync(path.join(jobDir, 'payload.json'), JSON.stringify(request.payload || {}, null, 2), 'utf-8');
+    const context = profile.provider === 'muse-code'
+        ? museCode().museContext(request.payload || {})
+        : JSON.stringify(request.payload || {}, null, 2);
+    fs.writeFileSync(path.join(jobDir, 'payload.json'), context, 'utf-8');
     fs.writeFileSync(path.join(jobDir, 'profile.json'), JSON.stringify(toAgentProfileView(profile), null, 2), 'utf-8');
     /**
      * v3.8.489 - 마지막 응답 형태를 강제할 스키마. Codex 가 --output-schema 로 읽는다.
@@ -10573,6 +10591,12 @@ function cancelActiveAgentProcesses() {
     return count;
 }
 async function runAgentProcess(profile, jobDir, lastMessagePath, chosenModel) {
+    if (profile.provider === 'muse-code') {
+        const model = require('../dist/core/agent-models').normalizeAgentModel(profile.provider, chosenModel);
+        const result = await museCode().runMuseArticle(jobDir, model, AGENT_JOB_TIMEOUT_MS);
+        fs.writeFileSync(lastMessagePath, result.stdout, 'utf8');
+        return result;
+    }
     const runOnce = async (model) => {
         // Learn (without blocking) whether this Codex build knows --approve-for-me before the command is built.
         if (profile.provider === 'codex' && process.platform === 'win32')
@@ -11445,6 +11469,13 @@ function startVisibleAgentInstall(provider) {
     };
 }
 function buildInlineAgentInstallProcess(provider) {
+    if (provider === 'muse-code') {
+        if (process.platform === 'win32') {
+            const script = "$env:MUSE_NO_MODIFY_PATH='1'; $env:MUSE_LOGIN='0'; irm https://dev.meta.ai/install.ps1 | iex";
+            return { command: getPowerShellExecutable(), args: ['-NoProfile', '-NonInteractive', '-Command', script], displayCommand: 'https://dev.meta.ai/install.ps1' };
+        }
+        return { command: '/bin/bash', args: ['-o', 'pipefail', '-c', 'curl -fsSL https://dev.meta.ai/install.sh | MUSE_NO_MODIFY_PATH=1 MUSE_LOGIN=0 bash'], displayCommand: 'https://dev.meta.ai/install.sh' };
+    }
     if (provider === 'claude') {
         const displayCommand = 'irm https://claude.ai/install.ps1 | iex';
         if (process.platform === 'win32') {
@@ -11505,7 +11536,7 @@ async function portableFetch(url, init) {
  * 그게 실패하면(회사망 차단 등) 예전 길(npm → winget)로 한 번 더 시도한다.
  */
 async function installAgentForThisPc(provider, onProgress, options = {}) {
-    if (process.platform !== 'win32' || provider === 'claude') {
+    if (process.platform !== 'win32' || provider === 'claude' || provider === 'muse-code') {
         // An upgrade the user approved is the official download only. Where that is not available the app does not
         // run npm for them: it says so and the user decides.
         if (options.portableOnly) {
@@ -11566,7 +11597,7 @@ function runInlineAgentInstall(provider) {
         try {
             child = spawn(spec.command, spec.args, {
                 cwd: electron_1.app.getPath('home'),
-                env: { ...process.env },
+                env: provider === 'muse-code' ? museCode().museEnv() : { ...process.env },
                 windowsHide: true,
                 stdio: ['ignore', 'pipe', 'pipe'],
             });
@@ -12036,6 +12067,12 @@ function parseAgentLoginStatus(profile, stdout, stderr) {
     return null;
 }
 async function verifyAgentLoginSession(profile) {
+    if (profile.provider === 'muse-code') {
+        const status = await museCode().checkMuseCode();
+        updateAgentProfileStatus(profile.id, status.ready ? 'ready' : 'needs-login');
+        return { ...status, ok: status.ready, verified: true, provider: profile.provider, profileId: profile.id,
+            delayed: !status.ready && !status.authRequired && !status.quotaExceeded && !status.subscriptionRequired };
+    }
     return new Promise((resolve) => {
         const { spawn } = require('child_process');
         const { command, args } = buildAgentLoginVerifyCommand(profile);
@@ -12191,6 +12228,8 @@ function testAgentBinary(binaryPath, binaryName) {
     });
 }
 async function detectAgentBinary(binaryName) {
+    if (binaryName === 'muse')
+        return museCode().detectMuseCode();
     try {
         const foundPaths = await getAgentBinaryCandidatesAsync(binaryName);
         if (!foundPaths.length)
@@ -12420,7 +12459,7 @@ electron_1.ipcMain.handle('agent-mode:create-profile', async (_evt, args) => {
         const provider = normalizeAgentProvider(args?.provider);
         // Default: this PC's own login folder (~/.claude, ~/.codex). An isolated app folder is the
         // "advanced" choice and must be asked for (isolated: true). One system-home profile per provider is enough.
-        const wantsSystemHome = args?.isolated !== true && agentSystemHomeDir(provider) !== null;
+        const wantsSystemHome = provider === 'muse-code' || (args?.isolated !== true && agentSystemHomeDir(provider) !== null);
         if (wantsSystemHome) {
             const existing = loadAgentProfiles().find((item) => item.provider === provider && (0, agent_profile_state_1.usesSystemHome)(item));
             if (existing) {
@@ -12567,7 +12606,7 @@ electron_1.ipcMain.handle('agent-mode:check-login', async (_evt, args) => {
                 preferredId: normalizedProvider ? readPreferredAgentProfileIds()[normalizedProvider] : undefined,
             })
             || null;
-        if (args?.verify && profile) {
+        if (profile && (args?.verify || profile.provider === 'muse-code')) {
             const verification = await verifyAgentLoginSession(profile);
             const refreshedProfiles = refreshAgentProfileStatuses();
             const refreshedProfile = refreshedProfiles.find((item) => item.id === profile.id) || profile;
@@ -12575,6 +12614,7 @@ electron_1.ipcMain.handle('agent-mode:check-login', async (_evt, args) => {
                 ok: verification.ok,
                 ready: verification.ready,
                 verified: verification.verified,
+                subscriptionRequired: verification.subscriptionRequired,
                 authRequired: verification.authRequired,
                 quotaExceeded: verification.quotaExceeded,
                 timedOut: verification.timedOut,
@@ -12805,6 +12845,8 @@ electron_1.ipcMain.handle('agent-mode:start-login', async (_evt, args) => {
         const profile = findAgentProfile(args?.id, args?.provider);
         if (!profile)
             return { ok: false, error: '로그인할 Agent 계정 준비가 없습니다.' };
+        if (profile.provider === 'muse-code')
+            return openMuseCodeLogin();
         const launched = await startVisibleAgentLogin(profile);
         return {
             ok: true,
@@ -12846,6 +12888,9 @@ electron_1.ipcMain.handle('agent-mode:run-job', async (_evt, request) => {
                 currentTier: access.currentTier,
                 currentName: access.currentName,
             };
+        }
+        if (request?.provider === 'muse-code' && request?.profileId && !loadAgentProfiles().some(p => p.id === request.profileId && p.provider === 'muse-code')) {
+            return { ok: false, error: 'Muse Code 계정 선택을 확인해 주세요.' };
         }
         const profile = findAgentProfile(request?.profileId, request?.provider);
         if (!profile) {
@@ -15107,6 +15152,17 @@ electron_1.ipcMain.handle('genspark:login', async () => {
         return { ok: false, error: e?.message || '젠스파크 로그인 창을 열지 못했습니다' };
     }
 });
+async function openMuseCodeLogin() {
+    try {
+        const code = await museCode().loginMuseCode((url) => { void electron_2.shell.openExternal(url).catch(() => undefined); });
+        return { ok: true, code, message: code ? 'Meta 화면의 코드와 대조하고 승인해 주세요.' : 'Muse Code 로그인 완료' };
+    }
+    catch (error) {
+        return { ok: false, error: error.message };
+    }
+}
+electron_1.ipcMain.handle('muse-code:login', async () => openMuseCodeLogin());
+electron_1.ipcMain.handle('muse-code:check', async () => museCode().checkMuseCode());
 electron_1.ipcMain.handle('muse:login', async () => {
     try {
         await electron_2.shell.openExternal(require('../dist/core/muse/muse-client').MUSE_DEVELOPER_URL);
@@ -15182,9 +15238,9 @@ electron_1.ipcMain.handle('batch-image-generate', async (_evt, payload) => {
         if (Array.isArray(referenceImageList) && referenceImageList.length > 0)
             extra.referenceImageList = referenceImageList;
         // v3.8.770: Agent 소제목 이미지의 글자 허용 (켠 경우에만; 글자 가능 엔진만 반영한다)
-        if (payload?.sectionImageText === true) {
+        if (payload?.sectionImageText === true || (engine === 'muse-code-image' && includeText === true)) {
             extra.sectionImageText = true;
-            extra.sectionImageTitle = String(payload.sectionImageTitle || '').slice(0, 120);
+            extra.sectionImageTitle = String(payload.sectionImageTitle || (engine === 'muse-code-image' ? prompt : '')).slice(0, 120);
         }
         void aspectRatio; // aspectRatio 옵션은 향후 엔진별 적용
         return await dispatchH2ImageGeneration(engine, finalPrompt, prompt, undefined, undefined, extra);

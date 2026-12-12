@@ -211,7 +211,7 @@ function _getExtTrafficAgentImageMode() {
   const executionMode = _readExtTrafficJsonStorage('leadernamExecutionMode', 'api') === 'agent' ? 'agent' : 'api';
   // v3.8.733: 제미나이(gemini)를 코덱스로 접지 않는다 — 표에 있는 값이면 그대로 쓴다
   const providerRaw = String(_readExtTrafficJsonStorage('leadernamActiveAgentProvider', 'codex') || '').toLowerCase();
-  const provider = ['codex', 'claude', 'gemini'].includes(providerRaw) ? providerRaw : 'codex';
+  const provider = ['codex', 'claude', 'gemini', 'muse-code'].includes(providerRaw) ? providerRaw : 'codex';
   return {
     executionMode,
     provider,

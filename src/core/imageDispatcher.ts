@@ -55,6 +55,7 @@ export const SUPPORTED_IMAGE_ENGINES = [
   'deepinfra',
   'leonardo',
   'dropshot-nanobanana-pro', // v3.6.0: Dropshot UI 자동화 (Pro 구독자 무제한)
+  'muse-code-image',
   'muse-image',
   'genspark-image', // v3.8.761: 젠스파크 AI 이미지 (본인 계정 · Nano Banana 2 Flash Lite 무료 모델) — 작업 번호로 결과 수신
   'codex-image', // v3.8.768: Codex 구독 이미지 (본인 ChatGPT 구독 · codex exec 의 image_gen · 추가 비용 0원)
@@ -458,6 +459,7 @@ const TEXT_CAPABLE_IMAGE_ENGINES = new Set<string>([
   'nanobananapro',
   'dropshot',
   'dropshot-nanobanana-pro',
+  'muse-code-image',
   'muse-image',
   'genspark-image',
   // Codex 의 image_gen 은 한글 문구를 엔진이 직접 그린다(네이버 앱 실측 2026-11)
@@ -510,6 +512,8 @@ function engineKeyAvailable(engine: string, env: Record<string, string>): boolea
     case 'codex-image':
     case 'flow':
       return true;
+    case 'muse-code-image':
+      return true;
     case 'muse-image':
       return !!(env['MODEL_API_KEY'] || env['museApiKey'] || env['META_API_KEY'] || process.env['MODEL_API_KEY'] || process.env['META_API_KEY']);
     default:
@@ -518,13 +522,17 @@ function engineKeyAvailable(engine: string, env: Record<string, string>): boolea
 }
 
 /** 선택 엔진을 제외하고, 키가 준비된 엔진만 신뢰성 순으로 폴백 체인 구성. */
+function isMuseImage(engine: string) {
+  return engine === 'muse-image' || engine === 'muse-code-image';
+}
+
 function buildFallbackChain(chosen: string, env: Record<string, string>): string[] {
   // v3.7.10 — dropshot 계열(리더스 나노바나나 프로 무제한)은 "비용 0" 의도로 선택된 엔진.
   //   사용자의 Gemini/OpenAI/Prodia/DeepInfra quota를 자동 소진하면 의도 위반이라
   //   유료 API 엔진으로 자동 폴백을 전부 차단한다. 실패 시엔 placeholder PNG로 직행.
   if (chosen === 'dropshot' || chosen === 'dropshot-nanobanana-pro') return [];
   // v3.8.761 — 젠스파크도 본인 계정 엔진(무료 모델)이다. 같은 이유로 유료 API 자동 폴백을 막는다
-  if (chosen === 'genspark-image' || chosen === 'muse-image') return [];
+  if (chosen === 'genspark-image' || isMuseImage(chosen)) return [];
   // v3.8.768 — Codex 구독 이미지도 본인 구독 엔진이다. 실패해도 유료 API 로 자동으로 넘어가지 않는다(자동 폴백 금지).
   if (chosen === 'codex-image') return [];
   return RELIABILITY_FALLBACK_ORDER
@@ -558,7 +566,7 @@ function resolveAutoEngine(env: Record<string, string>): ImageEngine {
  *   Leonardo            2단계 업로드가 필요해 아직 미구현
  */
 export function engineSupportsI2i(engine: string): boolean {
-  if (engine === 'muse-image') return true;
+  if (isMuseImage(engine)) return true;
   return /^(nanobanana|nanobanana2|nanobananapro|gptimage1|gptimage2|prodia|deepinfra|dropshot)/i
     .test(String(engine || '').trim());
 }
@@ -578,7 +586,7 @@ export function pickI2iEngine(preferred: string, env: Record<string, string>): {
   const want = String(preferred || '').trim();
   // v3.8.768: Codex 구독 이미지는 상품 사진을 참고하지 못하지만, 그렇다고 유료 API 엔진으로 몰래 바꾸지 않는다.
   //   사용자가 고른 엔진 그대로 두고 글 내용만으로 그린다(호출부가 로그로 알린다).
-  if (want === 'codex-image' || want === 'muse-image') return { engine: want, switched: false, reason: '' };
+  if (want === 'codex-image' || isMuseImage(want)) return { engine: want, switched: false, reason: '' };
   if (engineSupportsI2i(want) && engineKeyAvailable(want, env)) {
     return { engine: want, switched: false, reason: '' };
   }
@@ -716,7 +724,7 @@ export async function dispatchH2ImageGeneration(
     }
   }
 
-  if (imageSource === 'muse-image' || extra?.allowFallback === false) {
+  if (isMuseImage(imageSource) || extra?.allowFallback === false) {
     return tryEngine(imageSource, prompt, keyword, env, onLog, false, contentMode, extra);
   }
 
@@ -820,12 +828,12 @@ export async function dispatchH2ImageGeneration(
     imageSource, prompt, keyword, env, onLog, false, contentMode, extra,
     isDropshotPrimary
       ? { maxAttempts: 3, maxCooldownMs: 30000 }
-      : (imageSource === 'codex-image' || imageSource === 'muse-image')
+      : (imageSource === 'codex-image' || isMuseImage(imageSource))
         ? { maxAttempts: 1, maxCooldownMs: 0 } // 구독 한도를 쓰는 엔진 — 같은 요청을 몰래 다시 보내지 않는다
         : { maxAttempts: 2, maxCooldownMs: 15000 },
   );
   if (primaryResult.ok) return primaryResult;
-  if (imageSource === 'muse-image') return primaryResult;
+  if (isMuseImage(imageSource)) return primaryResult;
   if (imageSource === 'codex-image') return subscriptionEngineFailure(primaryResult, false, onLog);
 
   /**
@@ -965,12 +973,12 @@ export async function dispatchThumbnailGeneration(
     thumbnailSource, title, keyword, env, onLog, true, undefined, extra,
     isDropshotPrimary
       ? { maxAttempts: 3, maxCooldownMs: 30000 }
-      : (thumbnailSource === 'codex-image' || thumbnailSource === 'muse-image')
+      : (thumbnailSource === 'codex-image' || isMuseImage(thumbnailSource))
         ? { maxAttempts: 1, maxCooldownMs: 0 } // 구독 한도를 쓰는 엔진 — 같은 요청을 몰래 다시 보내지 않는다
         : { maxAttempts: 2, maxCooldownMs: 15000 },
   );
   if (primaryResult.ok) return primaryResult;
-  if (thumbnailSource === 'muse-image') return primaryResult;
+  if (isMuseImage(thumbnailSource)) return primaryResult;
   if (thumbnailSource === 'codex-image') return subscriptionEngineFailure(primaryResult, true, onLog);
 
   console.error(`[DISPATCH-THUMB] ❌ 1순위 ${thumbnailSource} 실패: ${primaryResult.error || '사유 미상'}`);
@@ -1149,7 +1157,7 @@ async function _tryEngineInternal(
   //   기본값 인물 사진으로 채우고, 받은 게 문장이라 그걸 그리려 한 것이다.
   //   inferImagePrompt 의 섹션 이미지 지시에는 'Pure visual — text-free' 가 이미 들어 있다.
   const skipInference = engine === 'nanobanana' || engine === 'nanobanana2'
-    || engine === 'muse-image' || engine === 'nanobanana3' || engine === 'nanobananapro' || engine === 'gptimage2'
+    || isMuseImage(engine) || engine === 'nanobanana3' || engine === 'nanobananapro' || engine === 'gptimage2'
     || engine === 'gptimage25flare' || engine === 'gptimage25sunburst' || engine === 'flow';
   if (!skipInference) {
     try {
@@ -1164,6 +1172,18 @@ async function _tryEngineInternal(
   }
 
   switch (engine) {
+    case 'muse-code-image': {
+      const { generateMuseCodeImage } = await import('./muse/muse-code');
+      onLog?.('Muse Code 구독으로 이미지 1장을 요청합니다.');
+      const text = userWantsNoText || !isThumbnail ? 'No text, letters or watermarks.' : 'Include this Korean title: ' + JSON.stringify(textTitle);
+      try {
+        const dataUrl = await generateMuseCodeImage(prompt + '\nLandscape 16:9. ' + text, extra?.referenceImageList);
+        return { ok: true, dataUrl, source: 'Muse Code' };
+      } catch (e: any) {
+        if (e?.canceled) throw e;
+        return { ok:false, dataUrl:'', source:'Muse Code', error:e?.message || 'Muse Code 이미지 생성 실패' };
+      }
+    }
     case 'muse-image': {
       const { generateMuseImage } = await import('./muse/muse-client');
       const instruction = `${prompt}\nCanvas: 16:9. ${userWantsNoText || !isThumbnail ? 'NO text, letters, typography or watermarks.' : `Korean title overlay: ${JSON.stringify(textTitle)}`}`;

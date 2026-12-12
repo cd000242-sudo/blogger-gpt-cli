@@ -80,7 +80,7 @@ describe('사람에게 보여줄 이름이 세 번째에서 안 깨진다', () =
   });
 
   test('제공자 정규화가 세 개를 안다', () => {
-    expect(workshop).toContain("const AGENT_PROVIDER_IDS = ['codex', 'claude', 'gemini']");
+    expect(workshop).toContain("const AGENT_PROVIDER_IDS = ['codex', 'claude', 'gemini', 'muse-code']");
     expect(workshop).not.toContain("provider === 'claude' ? 'claude' : 'codex'");
   });
 });

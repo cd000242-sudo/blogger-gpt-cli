@@ -304,10 +304,10 @@ function currentAgentProvider() {
   let raw = 'codex';
   try { raw = JSON.parse(localStorage.getItem('leadernamActiveAgentProvider') || '"codex"'); }
   catch { raw = localStorage.getItem('leadernamActiveAgentProvider') || 'codex'; }
-  return ['codex', 'claude', 'gemini'].includes(raw) ? raw : 'codex';
+  return ['codex', 'claude', 'gemini', 'muse-code'].includes(raw) ? raw : 'codex';
 }
 
-const AGENT_LABELS = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI' };
+const AGENT_LABELS = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI', 'muse-code': 'Muse Code' };
 
 /** 실행 배지 글자를 지금 상태에 맞춘다 */
 export function renderExecutionModeBadge() {
@@ -430,13 +430,14 @@ function buildModelPop(pop) {
   let agentProvider = 'codex';
   try { agentProvider = JSON.parse(localStorage.getItem('leadernamActiveAgentProvider') || '"codex"'); }
   catch { agentProvider = localStorage.getItem('leadernamActiveAgentProvider') || 'codex'; }
-  agentProvider = ['codex','claude','gemini'].includes(agentProvider) ? agentProvider : 'codex';
+  agentProvider = ['codex','claude','gemini','muse-code'].includes(agentProvider) ? agentProvider : 'codex';
 
   // v3.8.608: Gemini CLI 추가. 안티그래비티는 IDE 창을 여는 런처라 헤드리스가 안 된다(실측).
   const AGENTS = [
     { id: 'claude', label: '🟠 Claude Code Agent', note: '구독' },
     { id: 'codex', label: '🧠 Codex Agent', note: '구독' },
     { id: 'gemini', label: '💎 Gemini CLI Agent', note: '구독' },
+    { id: 'muse-code', label: '🎨 Muse Code Agent', note: '글 · 이미지 구독' },
   ];
 
   const cur = document.querySelector('input[name="primaryGeminiTextModel"]:checked')?.value || '';
@@ -510,7 +511,7 @@ function buildModelPop(pop) {
       renderExecutionModeBadge();   // v3.8.613: 실행 배지도 같이 따라온다
       try { window.updateAiModelStatus?.(); } catch { /* 배지 갱신 실패는 발행과 무관 */ }
       closeAllPops();
-      addLog(`🤖 글 생성을 ${({ claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI' })[provider] || provider} 에이전트로 바꿨습니다 (구독 사용량)`, 'info');
+      addLog(`🤖 글 생성을 ${({ claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI', 'muse-code': 'Muse Code' })[provider] || provider} 에이전트로 바꿨습니다 (구독 사용량)`, 'info');
     });
   });
 

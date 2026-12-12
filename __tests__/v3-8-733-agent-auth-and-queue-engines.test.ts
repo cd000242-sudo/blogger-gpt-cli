@@ -88,7 +88,7 @@ describe('③ 제미나이를 코덱스로 접지 않는다', () => {
   });
 
   it('⭐ 거미줄이 IPC 로 보내는 값에 gemini 가 살아 있다', () => {
-    expect(internalLinks).toContain("['codex', 'claude', 'gemini'].includes(String(agentProvider || '').toLowerCase())");
+    expect(internalLinks).toContain("['codex', 'claude', 'gemini', 'muse-code'].includes(String(agentProvider || '').toLowerCase())");
   });
 
   it('⭐ 큐가 제공자 이름을 표에서 찾는다 (제미나이가 "Codex" 로 불리지 않게)', () => {

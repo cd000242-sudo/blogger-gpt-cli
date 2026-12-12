@@ -124,7 +124,7 @@ function restoreKeywordInputInteractivity() {
  */
 function ensureAgentProgressModal(provider = 'codex') {
   // v3.8.733: 제미나이도 제 이름으로 부른다 (예전엔 claude 가 아니면 전부 "Codex")
-  const providerLabel = { codex: 'Codex', claude: 'Claude Code', gemini: 'Gemini CLI' }[provider] || 'Codex';
+  const providerLabel = { codex: 'Codex', claude: 'Claude Code', gemini: 'Gemini CLI', 'muse-code': 'Muse Code' }[provider] || 'Codex';
 
   // 틀·버튼·단계는 API 모드와 동일하게 두고, 부제만 지금 누가 글을 쓰는지 알린다.
   const subtitle = document.getElementById('progressModalSubtitle');
@@ -725,10 +725,10 @@ export async function runPosting() {
       // v3.8.733: 값이 JSON 문자열("codex")로 저장돼 있어 raw 비교는 늘 빗나갔다 — 따옴표를 벗기고 표로 판정한다
       try {
         const rawProvider = String(localStorage.getItem('leadernamActiveAgentProvider') || '').replace(/^"|"$/g, '').toLowerCase();
-        if (['codex', 'claude', 'gemini'].includes(rawProvider)) activeAgentProvider = rawProvider;
+        if (['codex', 'claude', 'gemini', 'muse-code'].includes(rawProvider)) activeAgentProvider = rawProvider;
       } catch {}
       ensureAgentProgressModal(activeAgentProvider);
-      updateAgentProgressModal(8, 'Agent 모드: 글 생성과 API 이미지 생성, 발행 작업을 준비합니다.', 'info', 'prepare');
+      updateAgentProgressModal(8, '에이전트로 글과 이미지 생성을 준비합니다.', 'info', 'prepare');
     }
 
     // ── Payload 생성 (통합 함수 사용) ──
@@ -742,6 +742,13 @@ export async function runPosting() {
     if (imageSettings.source === 'ai' && imageSettings.aiSource) {
       payload.h2ImageSource = imageSettings.aiSource;
       debugLog('POSTING', `AI 이미지 소스 설정: ${imageSettings.aiSource}`);
+    }
+    if (shouldUseAgentGeneration && payload.agentProvider === 'muse-code' && payload.imagePolicy !== 'none') {
+      if (!payload.customThumbnail && !payload.preGeneratedThumbnail) payload.thumbnailType = payload.thumbnailMode = 'muse-code-image';
+      if (payload.h2ImageMode !== 'none' && payload.imagePolicy !== 'thumbnail-only') {
+        payload.h2ImageSource = 'muse-code-image';
+        if (payload.h2Images) payload.h2Images.source = payload.h2ImageSource;
+      }
     }
     const selectedLeonardoModel = payload.leonardoModel
       || payload.leonardoModelPreference
@@ -790,8 +797,7 @@ export async function runPosting() {
         throw new Error('Agent 실행 모듈을 아직 준비하지 못했습니다. 앱을 다시 실행한 뒤 시도해주세요.');
       }
       addLog('Agent 모드: 현재 상세설정으로 글 생성을 시작합니다.', 'info');
-      updateAgentProgressModal(18, 'Agent 모드: 글은 Agent가 만들고 이미지는 앱 API 엔진으로 생성합니다.', 'info', 'article');
-      addLog('Agent 모드: 글 생성 후 앱 이미지 엔진/API로 이미지를 생성합니다.', 'info');
+      updateAgentProgressModal(18, '글을 작성한 뒤 이미지 설정을 적용합니다.', 'info', 'article');
       const agentResult = await window.runAgentJobFromPosting(payload);
       setFinalResult({
         ok: true,
@@ -809,7 +815,7 @@ export async function runPosting() {
         if (previewModal?.style) previewModal.style.display = 'none';
       } catch {}
       addLog('Agent 생성 완료: 기존 발행 흐름으로 이어서 진행합니다.', 'info');
-      updateAgentProgressModal(84, 'Agent 글과 API 이미지를 적용했습니다. 플랫폼 발행을 시작합니다.', 'success', 'publish');
+      updateAgentProgressModal(84, '생성 결과를 적용했습니다. 플랫폼 발행을 시작합니다.', 'success', 'publish');
       window.__agentPublishFlowActive = true;
       addLog('Agent 생성 완료: 플랫폼 발행 흐름으로 이어서 진행합니다.', 'info');
       // v3.8.767 — 이 표시는 여기서 켰으니 여기서 반드시 내린다. publishToPlatform 의 어느 출구(조기 return·예외 포함)로
@@ -2270,7 +2276,7 @@ export async function createPayload(options = {}) {
   const agentExecution = (() => {
     const normalizeProviderId = (value) => {
       const raw = String(value == null ? '' : value).replace(/^"|"$/g, '').toLowerCase();
-      return ['codex', 'claude', 'gemini'].includes(raw) ? raw : '';
+      return ['codex', 'claude', 'gemini', 'muse-code'].includes(raw) ? raw : '';
     };
     try {
       if (typeof window.getAgentExecutionState === 'function') {

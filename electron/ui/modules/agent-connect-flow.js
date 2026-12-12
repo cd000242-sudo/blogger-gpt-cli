@@ -74,7 +74,8 @@ export async function runAgentConnect({
     // Installed and a login on record: ask the CLI (non-billable status call) before going further.
     if (kind === 'ready' || (kind === 'login' && profile)) {
       const check = await api.checkLogin(profile.id);
-      if (check?.delayed && !check?.ready) return stop(1, delayedReason(label), true);
+      if (provider === 'muse-code' && check?.subscriptionRequired) return stop(1, check.message);
+      if (check?.delayed && !check?.ready) return stop(1, provider === 'muse-code' && check.message ? check.message : delayedReason(label), true);
       if (check?.ready) kind = 'ready';
       else if (check?.quotaExceeded) return { ok: true, step: 4, reason: `${label} 연결됨 — 지금은 구독 사용 한도에 걸려 있습니다.`, delayed: false };
       else kind = 'login';
@@ -111,6 +112,13 @@ export async function runAgentConnect({
       if (kind === 'delayed') return stop(2, delayedReason(label), true);
     }
 
+    if (provider === 'muse-code' && kind === 'login' && !profile) {
+      profile = await api.ensureProfile();
+      if (!profile?.id) return stop(3, 'Muse Code 계정을 준비하지 못했습니다.');
+      const status = await api.checkLogin(profile.id);
+      if (status?.ready) kind = 'ready';
+      else if (!status?.authRequired) return stop(3, status?.message || 'Muse Code 구독을 확인해 주세요.');
+    }
     if (kind === 'login') {
       currentStep = 3;
       say(3, `${label} 로그인 창을 엽니다. 열린 창에서 로그인만 해 주세요…`);
@@ -124,11 +132,13 @@ export async function runAgentConnect({
         await sleep(loginPollMs);
         const check = await api.checkLogin(profile.id);
         ready = check?.ready === true;
+        if (provider === 'muse-code' && !ready && !check?.authRequired) return stop(3, check?.message || 'Muse Code 구독을 확인해 주세요.');
         if (!ready && check?.quotaExceeded) return { ok: true, step: 4, reason: `${label} 연결됨 — 지금은 구독 사용 한도에 걸려 있습니다.`, delayed: false };
       }
       if (!ready) return stop(3, `${label} 로그인 완료를 아직 확인하지 못했습니다. 로그인을 마쳤다면 [다시 확인]을 눌러 주세요.`);
     }
 
+    if (provider === 'muse-code') return {ok:true, step:4, reason:'Muse Code 구독을 확인했습니다. 글과 이미지에 같은 구독 한도를 사용합니다.'};
     currentStep = 4;
     say(4, `${label}에 짧은 질문을 보내 실제 답이 오는지 확인합니다…`);
     const answer = await api.verifyAnswer();

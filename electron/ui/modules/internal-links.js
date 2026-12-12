@@ -60,7 +60,7 @@ function _swReadEngineSettings() {
   const mode = String(_swReadStoredSetting('leadernamExecutionMode', 'api')).toLowerCase() === 'agent' ? 'agent' : 'api';
   const agentProvider = _swReadStoredSetting('leadernamActiveAgentProvider', 'codex');
   // v3.8.733: gemini stays a real provider (never folded into codex) - the table decides
-  const provider = ['codex', 'claude', 'gemini'].includes(String(agentProvider || '').toLowerCase())
+  const provider = ['codex', 'claude', 'gemini', 'muse-code'].includes(String(agentProvider || '').toLowerCase())
     ? String(agentProvider).toLowerCase()
     : 'codex';
   return { executionMode: mode, agentProvider: provider };

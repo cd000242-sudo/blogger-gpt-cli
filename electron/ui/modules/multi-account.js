@@ -362,6 +362,7 @@ function renderAdvancedSettings() {
 function imageEngineOptions(allowSame = false) {
   const options = [
     ['codex-image', 'Codex 구독 이미지'],
+    ['muse-code-image', 'Muse Code 이미지 · 구독'],
     ['muse-image', 'Muse Image API · 약 14원/장'],
     ['nanobanana3', 'Nano Banana 3 (최신 · API)'],
     ['nanobanana2', 'Nano Banana 2.1'],
