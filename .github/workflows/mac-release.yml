@@ -21,6 +21,9 @@ permissions:
 jobs:
   build-mac:
     name: Verify Apple Silicon and Intel DMG/ZIP
+    # A draft can already contain the verified Mac packages and update manifest.
+    # Do not start a second signing run when that draft is made public.
+    if: github.event_name != 'release' || !contains(github.event.release.assets.*.name, 'latest-mac.yml')
     runs-on: macos-latest
     timeout-minutes: 90
 
