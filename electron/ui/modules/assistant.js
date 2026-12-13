@@ -31,7 +31,7 @@ const ASSISTANT_AGENT_KEY = 'leadernamAssistantAgent';
 const AGENT_CHOICES = [
   { id: 'claude', label: '🟠 Claude Code' },
   { id: 'codex', label: '🧠 Codex' },
-  { id: 'gemini', label: '💎 Gemini CLI' },
+  { id: 'gemini', label: '💎 Antigravity CLI' },
 ];
 
 /**

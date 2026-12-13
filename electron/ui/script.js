@@ -7495,11 +7495,11 @@ async function updateAiModelStatus() {
     const agentProvider = ['codex', 'claude', 'gemini', 'muse-code'].includes(agentProviderRaw) ? agentProviderRaw : 'codex';
     try { window.applyAgentImageSettingsVisibility?.(); } catch {}
     if (executionMode === 'agent') {
-      // v3.8.608: Gemini CLI 추가
+
       const AGENT_BADGES = {
         claude: { label: 'Claude Code Agent', short: 'Claude Code', emoji: '🟠', color: '#f97316', note: '이미지 생성은 별도 엔진' },
         'muse-code': { label: 'Muse Code Agent', short: 'Muse Code', emoji: '🎨', color: '#7dd3fc', note: '글과 이미지 구독 한도 공유' },
-        gemini: { label: 'Gemini CLI Agent', short: 'Gemini CLI', emoji: '💎', color: '#4285f4', note: '이미지 생성은 별도 엔진' },
+        gemini: { label: 'Antigravity CLI Agent', short: 'Antigravity CLI', emoji: '💎', color: '#4285f4', note: '이미지 생성은 별도 엔진' },
       };
       const info = AGENT_BADGES[agentProvider]
         ? AGENT_BADGES[agentProvider]

@@ -100,8 +100,8 @@ describe('환경설정 Agent 계정에 Gemini 가 있다', () => {
   const main = fs.readFileSync(path.join(root, 'electron/main.ts'), 'utf-8');
 
   test('제공자 정보 표에 gemini 항목이 있다', () => {
-    expect(workshop).toMatch(/gemini:\s*\{[\s\S]{0,200}label: 'Gemini CLI'/);
-    expect(workshop).toContain('Gemini 계정 준비');
+    expect(workshop).toMatch(/gemini:\s*\{[\s\S]{0,200}label: 'Antigravity CLI'/);
+    expect(workshop).toContain('Google 계정 준비');
   });
 
   test('제공자 탭을 손으로 두 개 적어두지 않는다', () => {

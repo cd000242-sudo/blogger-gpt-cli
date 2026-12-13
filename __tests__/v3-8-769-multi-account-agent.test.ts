@@ -225,7 +225,7 @@ describe('배선 (multi-account.js · main.ts · codex-workshop.js)', () => {
   test('main.ts: 이미 만든 글(preGenerated)이 오면 API 키 요구와 API 생성을 건너뛴다', () => {
     const handler = blockBetween(main, "ipcMain.handle('run-multi-account-post'", "ipcMain.handle('get-env'");
     expect(handler).toContain('preGenerated?: {');
-    expect(handler).toMatch(/if \(!hasAnyTextKey && !useAgentArticle\)/);
+    expect(handler).toMatch(/if \(!hasAnyTextKey && !useAgentArticle && selectedProvider !== 'muse'\)/);
     expect(handler).toMatch(/const article = useAgentArticle\s*\?/);
     expect(handler).toContain('await generateMaxModeArticle(');
     // API 생성은 에이전트 글이 없을 때만 부른다 (삼항의 else 쪽)

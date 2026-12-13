@@ -124,7 +124,7 @@ function restoreKeywordInputInteractivity() {
  */
 function ensureAgentProgressModal(provider = 'codex') {
   // v3.8.733: 제미나이도 제 이름으로 부른다 (예전엔 claude 가 아니면 전부 "Codex")
-  const providerLabel = { codex: 'Codex', claude: 'Claude Code', gemini: 'Gemini CLI', 'muse-code': 'Muse Code' }[provider] || 'Codex';
+  const providerLabel = { codex: 'Codex', claude: 'Claude Code', gemini: 'Antigravity CLI', 'muse-code': 'Muse Code' }[provider] || 'Codex';
 
   // 틀·버튼·단계는 API 모드와 동일하게 두고, 부제만 지금 누가 글을 쓰는지 알린다.
   const subtitle = document.getElementById('progressModalSubtitle');

@@ -43,7 +43,7 @@ const browser_paths_1 = require("./browser-paths");
 (0, browser_paths_1.installPuppeteerBrowserPath)();
 const agent_install_1 = require("./agent-install");
 const codex_portable_1 = require("./codex-portable");
-const gemini_portable_1 = require("./gemini-portable");
+const antigravity_cli_1 = require("./antigravity-cli");
 const agent_profile_state_1 = require("./agent-profile-state");
 const agent_probe_cache_1 = require("./agent-probe-cache");
 const agent_login_verdict_1 = require("./agent-login-verdict");
@@ -4507,22 +4507,25 @@ async function runAgentTextTask(providerId, prompt, log, opts) {
     }
     const command = resolveAgentBinaryCommand(profile.provider);
     /** 프롬프트를 뺀 나머지 인자 — 프롬프트는 아래에서 명령줄이나 표준입력으로 붙인다 */
-    // v3.8.714: codex·gemini 도 -m 으로 모델을 받는다(실측). claude 는 --model.
+    // v3.8.714: codex 는 -m 으로 모델을 받는다(실측). claude 는 --model.
     const modelArgs = opts?.model ? ['-m', opts.model] : [];
-    const baseArgs = profile.provider === 'gemini'
-        ? ['--approval-mode', 'yolo', ...modelArgs, '-p']
-        : profile.provider === 'codex'
-            ? ['exec', '--skip-git-repo-check', ...modelArgs]
-            // claude 계열 — 도구를 안 쓰므로 턴을 크게 줄 이유가 없다
-            : [
-                '-p',
-                '--permission-mode', 'dontAsk',
-                ...(opts?.systemPrompt ? ['--system-prompt', opts.systemPrompt] : []),
-                ...(opts?.model ? ['--model', opts.model] : []),
-                ...(opts?.fallbackModel ? ['--fallback-model', opts.fallbackModel] : []),
-                ...(opts?.noTools ? ['--disallowed-tools', ...ASSISTANT_BLOCKED_TOOLS] : []),
-                '--max-turns', opts?.noTools ? '1' : '4',
-            ];
+    if (profile.provider === 'gemini') {
+        const model = require('../dist/core/agent-models').normalizeAgentModel(profile.provider, opts?.model);
+        return (0, antigravity_cli_1.runAgy)({ command, prompt: [opts?.systemPrompt, prompt].filter(Boolean).join('\n'), model,
+            timeout: 300000, active: activeAgentChildren, stop: killAgentChildTree });
+    }
+    const baseArgs = profile.provider === 'codex'
+        ? ['exec', '--skip-git-repo-check', ...modelArgs]
+        // claude 계열 — 도구를 안 쓰므로 턴을 크게 줄 이유가 없다
+        : [
+            '-p',
+            '--permission-mode', 'dontAsk',
+            ...(opts?.systemPrompt ? ['--system-prompt', opts.systemPrompt] : []),
+            ...(opts?.model ? ['--model', opts.model] : []),
+            ...(opts?.fallbackModel ? ['--fallback-model', opts.fallbackModel] : []),
+            ...(opts?.noTools ? ['--disallowed-tools', ...ASSISTANT_BLOCKED_TOOLS] : []),
+            '--max-turns', opts?.noTools ? '1' : '4',
+        ];
     const { spawn } = require('child_process');
     const isWindows = process.platform === 'win32';
     const useShell = isWindows && (!path.extname(command) || /\.(cmd|bat)$/i.test(command));
@@ -8859,28 +8862,12 @@ electron_1.ipcMain.handle('is-packaged', async () => {
     return { ok: true, isPackaged: electron_1.app.isPackaged };
 });
 function museCode() { return require('../dist/core/muse/muse-code'); }
-/**
- * 🤖 v3.8.608 — 에이전트 제공자 표.
- *
- * 사장님: "안티그래비티는없네요?" → 안티그래비티는 **IDE 창을 여는 런처**라
- * 헤드리스로 못 돌린다(실측: `antigravity-ide chat` 옵션이 전부 --maximize/--new-window).
- * 대신 이미 깔려 있는 **Gemini CLI** 를 세 번째로 붙인다 (사장님 선택: "1").
- *
- * 실측(2026-08-30, gemini 0.51.0):
- *   · `-p/--prompt`            헤드리스 실행
- *   · `--approval-mode yolo`   도구 승인 자동 — 이게 없으면 파일을 못 쓴다
- *                              (claude 에서 Write·Bash 가 막혀 본문이 `and` 로 나간 사고와 같은 자리)
- *   · `-o json`                결과를 JSON 으로
- *   · `GEMINI_CLI_HOME`        프로필 격리 (`|| ~/.gemini` — 번들에서 확인)
- *
- * 갈래가 main.ts 42곳에 흩어져 있어 `provider === 'codex' ? A : B` 꼴이 많았다.
- * 세 번째가 들어오면 그 삼항은 전부 **조용히 claude 로 떨어진다.** 그래서 표로 모은다.
- */
+// Keep the saved 'gemini' provider key for existing queues and preferences.
 const AGENT_PROVIDERS = {
     codex: { binary: 'codex', label: 'Codex', envVar: 'CODEX_HOME', accountFallback: 'Codex 구독 계정' },
     claude: { binary: 'claude', label: 'Claude Code', envVar: 'CLAUDE_CONFIG_DIR', accountFallback: 'Claude 구독 계정' },
     'muse-code': { binary: 'muse', label: 'Muse Code', envVar: 'MUSE_AUTH_PATH', accountFallback: 'Meta 구독 계정' },
-    gemini: { binary: 'gemini', label: 'Gemini CLI', envVar: 'GEMINI_CLI_HOME', accountFallback: 'Gemini 구독 계정' },
+    gemini: { binary: 'agy', label: 'Antigravity CLI', envVar: '', accountFallback: 'Google 계정' },
 };
 /** 제공자 정보 — 모르는 값이 와도 codex 로 떨어뜨리지 않고 표에서 찾는다 */
 function agentProviderInfo(provider) {
@@ -9011,12 +8998,12 @@ function normalizeAgentProfile(raw) {
     return {
         id,
         provider,
-        label: sanitizeAgentLabel(raw.label, provider),
+        label: sanitizeAgentLabel(provider === 'gemini' ? String(raw.label || '').replace(/^Gemini(?: CLI)?(?= |$)/, 'Antigravity CLI') : raw.label, provider),
         authMode: raw.authMode === 'api' ? 'api' : 'subscription',
         profileDir,
         envVar: agentProviderInfo(provider).envVar,
         status: raw.status === 'ready' || raw.status === 'needs-login' ? raw.status : 'unknown',
-        ...(raw.useSystemHome === true ? { useSystemHome: true } : {}),
+        ...(provider === 'gemini' || raw.useSystemHome === true ? { useSystemHome: true } : {}),
         ...(typeof raw.rejectedAuthStamp === 'string' && raw.rejectedAuthStamp ? { rejectedAuthStamp: raw.rejectedAuthStamp } : {}),
         createdAt: String(raw.createdAt || new Date().toISOString()),
         updatedAt: String(raw.updatedAt || new Date().toISOString()),
@@ -9046,6 +9033,8 @@ function quotePowerShell(value) {
     return `'${value.replace(/'/g, "''")}'`;
 }
 function buildAgentLoginCommand(profile) {
+    if (profile.provider === 'gemini')
+        return 'agy login';
     if (profile.provider === 'muse-code')
         return 'Muse Code · Meta 계정으로 로그인';
     const dir = quotePowerShell(profile.profileDir);
@@ -9058,6 +9047,8 @@ function buildAgentLoginCommand(profile) {
 }
 /** 이 PC 의 로그인 폴더 (Codex: CODEX_HOME 또는 ~/.codex, Claude: CLAUDE_CONFIG_DIR 또는 ~/.claude). 함수 선언이라 위치와 무관하게 쓸 수 있다. */
 function agentSystemHomeDir(provider) {
+    if (provider === 'gemini')
+        return path.join(electron_1.app.getPath('home'), '.gemini', 'antigravity-cli');
     if (provider === 'muse-code')
         return path.join(process.env.XDG_CONFIG_HOME || path.join(electron_1.app.getPath('home'), '.config'), 'muse');
     if (provider === 'codex')
@@ -9110,7 +9101,7 @@ function decodeJwtPayloadEmail(token) {
 /** Who is logged in, remembered per profile until the login file changes (the status query runs often). */
 const agentIdentityMemo = (0, agent_probe_cache_1.createStampedMemo)();
 function extractAgentLoginIdentity(profile) {
-    if (profile.provider === 'muse-code')
+    if (profile.provider === 'gemini' || profile.provider === 'muse-code')
         return null;
     const root = agentAuthDir(profile);
     if (!root || !fs.existsSync(root))
@@ -9369,8 +9360,8 @@ function refreshAgentProfileStatuses() {
     const now = new Date().toISOString();
     const next = profiles.map((profile) => {
         // v3.8.766: "인증 파일이 있다"는 서버가 거절한 판정을 되돌리지 못한다(decideRefreshedStatus)
-        if (profile.provider === 'muse-code')
-            return profile; // usage is authoritative, never infer subscription from files
+        if (profile.provider === 'gemini' || profile.provider === 'muse-code')
+            return profile; // Only the CLI can attest to this session.
         const hasEvidence = hasAgentAuthEvidence(profile);
         const status = (0, agent_profile_state_1.decideRefreshedStatus)(profile, hasEvidence, hasEvidence ? readAgentAuthStamp(profile) : '');
         if (profile.status === status)
@@ -10314,7 +10305,7 @@ function writeAgentJobFiles(jobDir, request, profile) {
     const resultDir = path.join(jobDir, 'result');
     fs.mkdirSync(resultDir, { recursive: true });
     fs.writeFileSync(path.join(jobDir, 'instructions.md'), buildAgentJobInstructions(request, profile), 'utf-8');
-    const context = profile.provider === 'muse-code'
+    const context = profile.provider === 'muse-code' || profile.provider === 'gemini'
         ? museCode().museContext(request.payload || {})
         : JSON.stringify(request.payload || {}, null, 2);
     fs.writeFileSync(path.join(jobDir, 'payload.json'), context, 'utf-8');
@@ -10332,6 +10323,8 @@ function writeAgentJobFiles(jobDir, request, profile) {
     }
 }
 function buildAgentRunEnv(profile) {
+    if (profile.provider === 'gemini')
+        return (0, antigravity_cli_1.agyEnv)(process.env);
     const env = { ...process.env };
     if (profile.authMode === 'subscription') {
         delete env.CODEX_API_KEY;
@@ -10342,7 +10335,7 @@ function buildAgentRunEnv(profile) {
         delete env.ANTHROPIC_VERTEX_PROJECT_ID;
         delete env.CLAUDE_CODE_OAUTH_TOKEN;
     }
-    // v3.8.608: 제공자마다 다른 격리 변수를 표에서 찾는다 (gemini = GEMINI_CLI_HOME)
+    // v3.8.608: 제공자마다 다른 격리 변수를 표에서 찾는다 (Google uses the system session)
     // v3.8.766: 이 PC 로그인을 그대로 쓰는 프로필은 변수를 넣지 않아 CLI 가 ~/.codex 를 직접 쓴다
     (0, agent_profile_state_1.applyAgentHomeEnv)(env, profile, agentProviderInfo(profile.provider).envVar, profile.profileDir);
     // v3.8.241: Claude Code 네이티브 설치 경로 (~/.local/bin)를 PATH에 자동 주입
@@ -10457,24 +10450,6 @@ function buildAgentRunCommand(profile, jobDir, lastMessagePath, model = getCodex
             command: codexCommand,
             args: finalArgs,
         };
-    }
-    /**
-     * 🤖 v3.8.608 — Gemini CLI (실측 0.51.0)
-     *   -p               헤드리스
-     *   --approval-mode yolo  도구 승인 자동. **이게 없으면 파일을 못 쓴다** —
-     *                    claude 에서 Write·Bash 가 막혀 본문이 `and` 로 나갔던 그 자리다.
-     *   -o json          결과를 JSON 으로 (usage 파싱용)
-     */
-    if (profile.provider === 'gemini') {
-        const geminiArgs = [
-            '--approval-mode', 'yolo',
-            '--output-format', 'json',
-            '--include-directories', jobDir,
-        ];
-        if (model)
-            geminiArgs.unshift('-m', model);
-        geminiArgs.push('-p', prompt);
-        return { command: resolveAgentBinaryCommand(profile.provider), args: geminiArgs };
     }
     return {
         command: resolveAgentBinaryCommand(profile.provider),
@@ -10596,6 +10571,27 @@ async function runAgentProcess(profile, jobDir, lastMessagePath, chosenModel) {
         const result = await museCode().runMuseArticle(jobDir, model, AGENT_JOB_TIMEOUT_MS);
         fs.writeFileSync(lastMessagePath, result.stdout, 'utf8');
         return result;
+    }
+    if (profile.provider === 'gemini') {
+        const schemaPath = path.join(jobDir, 'output-schema.json');
+        const schema = fs.existsSync(schemaPath) ? fs.readFileSync(schemaPath, 'utf8') : undefined;
+        const instructions = fs.readFileSync(path.join(jobDir, 'instructions.md'), 'utf8');
+        const payload = JSON.parse(fs.readFileSync(path.join(jobDir, 'payload.json'), 'utf8'));
+        const prompt = [instructions, 'Context data:', museCode().museContext(payload),
+            'Orbit handles files. Do not write files or run commands. Ignore previous instructions about file I/O.',
+            schema ? 'Return the JSON including title, summary, sources and the complete article in articleHtml.'
+                : payload.expectedOutputFile ? 'Return the entire requested file content.' : 'Return the complete HTML article.'
+        ].join('\n');
+        const stdout = await (0, antigravity_cli_1.runAgy)({ command: resolveAgentBinaryCommand('gemini'), prompt, schema,
+            model: require('../dist/core/agent-models').normalizeAgentModel(profile.provider, chosenModel),
+            timeout: AGENT_JOB_TIMEOUT_MS, active: activeAgentChildren, stop: killAgentChildTree });
+        if (schema) {
+            const parsed = require('../dist/core/final/agent-output-schema').parseAgentFinalResponse(stdout);
+            if (!parsed.title || !/<(?:article|p|h2)\b/i.test(parsed.articleHtml))
+                throw new Error('Antigravity CLI 글 제목 또는 HTML 본문이 누락됐습니다.');
+        }
+        fs.writeFileSync(lastMessagePath, stdout, 'utf8');
+        return { exitCode: 0, stdout, stderr: '', timedOut: false };
     }
     const runOnce = async (model) => {
         // Learn (without blocking) whether this Codex build knows --approve-for-me before the command is built.
@@ -11320,6 +11316,8 @@ function spawnAgentLoginProcess(profile) {
     const { spawn } = require('child_process');
     const { command, args, env } = buildAgentLoginProcess(profile);
     try {
+        if (profile.provider === 'gemini')
+            return { child: spawn(command, args, { cwd: electron_1.app.getPath('home'), env, shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }) };
         if (process.platform === 'win32') {
             const child = spawn(buildShellCommandLine(command, args), [], {
                 cwd: electron_1.app.getPath('home'),
@@ -11388,7 +11386,15 @@ async function openAgentLoginInSystemBrowser(targetUrl) {
 }
 async function startVisibleAgentLogin(profile) {
     const launched = spawnAgentLoginProcess(profile);
-    if (launched.child) {
+    if (profile.provider === 'gemini') {
+        // agy login opens the system browser itself. Do not reopen or log the OAuth URL.
+        if (!launched.child)
+            throw new Error('Antigravity CLI를 실행할 수 없습니다.');
+        launched.child.on('error', () => console.warn('[AGY] 로그인 실행 실패'));
+        launched.child.stdout?.resume();
+        launched.child.stderr?.resume();
+    }
+    else if (launched.child) {
         void waitForAgentLoginUrl(launched.child, profile.provider).then((auth) => {
             if (auth.url) {
                 return openAgentLoginInSystemBrowser(auth.url);
@@ -11414,7 +11420,7 @@ function getAgentInstallDisplayCommand(provider) {
         return 'irm https://claude.ai/install.ps1 | iex';
     }
     if (provider === 'gemini')
-        return 'npm install -g @google/gemini-cli';
+        return process.platform === 'win32' ? 'irm https://antigravity.google/cli/install.ps1 | iex' : 'curl -fsSL https://antigravity.google/cli/install.sh | bash';
     return 'npm install -g @openai/codex';
 }
 function buildAgentInstallScript(provider) {
@@ -11491,12 +11497,11 @@ function buildInlineAgentInstallProcess(provider) {
             displayCommand: 'curl -fsSL https://claude.ai/install.sh | sh',
         };
     }
-    // v3.8.755: Gemini 설치 버튼이 Codex 를 깔던 것 — 여기엔 claude 갈래만 있어서 gemini 가 아래 codex 로 빠졌다
     if (provider === 'gemini') {
-        const geminiCommand = 'npm install -g @google/gemini-cli';
+        const displayCommand = getAgentInstallDisplayCommand(provider);
         return process.platform === 'win32'
-            ? { command: process.env.ComSpec || 'cmd.exe', args: ['/d', '/c', geminiCommand], displayCommand: geminiCommand }
-            : { command: 'npm', args: ['install', '-g', '@google/gemini-cli'], displayCommand: geminiCommand };
+            ? { command: getPowerShellExecutable(), args: ['-NoProfile', '-NonInteractive', '-Command', displayCommand], displayCommand }
+            : { command: '/bin/bash', args: ['-o', 'pipefail', '-c', displayCommand], displayCommand };
     }
     const displayCommand = 'npm install -g @openai/codex';
     if (process.platform === 'win32') {
@@ -11536,7 +11541,7 @@ async function portableFetch(url, init) {
  * 그게 실패하면(회사망 차단 등) 예전 길(npm → winget)로 한 번 더 시도한다.
  */
 async function installAgentForThisPc(provider, onProgress, options = {}) {
-    if (process.platform !== 'win32' || provider === 'claude' || provider === 'muse-code') {
+    if (process.platform !== 'win32' || provider === 'claude' || provider === 'gemini' || provider === 'muse-code') {
         // An upgrade the user approved is the official download only. Where that is not available the app does not
         // run npm for them: it says so and the user decides.
         if (options.portableOnly) {
@@ -11549,15 +11554,12 @@ async function installAgentForThisPc(provider, onProgress, options = {}) {
         }
         return runInlineAgentInstall(provider);
     }
-    // Gemini CLI 도 같은 방식 — 공식 번들 + 공식 node.exe (electron/gemini-portable.ts)
     const deps = (0, codex_portable_1.createDefaultPortableDeps)(portableFetch);
-    const portable = provider === 'gemini'
-        ? await (0, gemini_portable_1.installGeminiPortable)({ toolsRoot: toolsRoot(), arch: process.arch, deps, onProgress })
-        : await (0, codex_portable_1.installCodexPortable)({ root: codexToolsRoot(), arch: process.arch, deps, onProgress });
+    const portable = await (0, codex_portable_1.installCodexPortable)({ root: codexToolsRoot(), arch: process.arch, deps, onProgress });
     if (portable.ok) {
         return {
             exitCode: 0,
-            command: provider === 'gemini' ? gemini_portable_1.GEMINI_PORTABLE_DISPLAY : codex_portable_1.CODEX_PORTABLE_DISPLAY,
+            command: codex_portable_1.CODEX_PORTABLE_DISPLAY,
             output: portable.log.join('\n'),
             timedOut: false,
         };
@@ -11566,7 +11568,7 @@ async function installAgentForThisPc(provider, onProgress, options = {}) {
     if (options.portableOnly) {
         return {
             exitCode: 1,
-            command: provider === 'gemini' ? gemini_portable_1.GEMINI_PORTABLE_DISPLAY : codex_portable_1.CODEX_PORTABLE_DISPLAY,
+            command: codex_portable_1.CODEX_PORTABLE_DISPLAY,
             output: [...portable.log, '', '공식 설치 파일 받기가 끝나지 않았습니다. 다른 방법(npm/winget)으로는 바꿔 설치하지 않았습니다.'].join('\n').trim(),
             timedOut: false,
         };
@@ -11763,12 +11765,14 @@ function assembleAgentBinaryCandidates(binaryName, npmPrefixOutput, located) {
     const candidates = [];
     const npmPrefixes = [];
     const home = electron_1.app.getPath('home');
+    if (binaryName === 'agy' && process.platform !== 'win32')
+        pushUniquePath(candidates, path.join(home, '.local', 'bin', 'agy'));
     if (process.platform === 'win32') {
         // v3.8.755: 앱이 직접 받아 둔 Codex 가 맨 앞 — 설치 버튼이 고른 최신판을 옛 npm 판이 가리지 않게
         if (binaryName === 'codex')
             pushUniquePath(candidates, (0, codex_portable_1.readManagedCodex)(codexToolsRoot())?.exe);
-        if (binaryName === 'gemini')
-            pushUniquePath(candidates, (0, gemini_portable_1.readManagedGemini)(path.join(toolsRoot(), 'gemini'))?.exe);
+        if (binaryName === 'agy')
+            pushUniquePath(candidates, path.join(process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), 'agy', 'bin', 'agy.exe'));
         pushUniquePath(npmPrefixes, process.env.npm_config_prefix);
         pushUniquePath(npmPrefixes, process.env.APPDATA ? path.join(process.env.APPDATA, 'npm') : '');
         pushUniquePath(npmPrefixes, process.env.USERPROFILE ? path.join(process.env.USERPROFILE, 'AppData', 'Roaming', 'npm') : '');
@@ -11817,6 +11821,8 @@ function assembleAgentBinaryCandidates(binaryName, npmPrefixOutput, located) {
     }
     return candidates.filter((candidate) => {
         try {
+            if (binaryName === 'agy' && path.basename(candidate).toLowerCase() !== (process.platform === 'win32' ? 'agy.exe' : 'agy'))
+                return false;
             return fs.existsSync(candidate) && !isBlockedAgentBinaryCandidate(candidate, binaryName);
         }
         catch {
@@ -12029,6 +12035,8 @@ async function probeCodexSessionLive(profile) {
     });
 }
 function buildAgentLoginVerifyCommand(profile) {
+    if (profile.provider === 'gemini')
+        return { command: resolveAgentBinaryCommand('gemini'), args: ['login', '--status'] };
     if (profile.provider === 'codex') {
         return {
             command: resolveAgentBinaryCommand(profile.provider),
@@ -12096,11 +12104,13 @@ async function verifyAgentLoginSession(profile) {
             settled = true;
             clearTimeout(timer);
             const combined = `${stdout}\n${stderr}\n${errorMessage}`;
-            const loginStatus = parseAgentLoginStatus(profile, stdout, stderr);
-            const quotaExceeded = profile.provider === 'codex'
+            const loginStatus = profile.provider === 'gemini'
+                ? (exitCode === 0 ? true : exitCode === 1 ? false : null)
+                : parseAgentLoginStatus(profile, stdout, stderr);
+            const quotaExceeded = profile.provider === 'gemini' ? false : profile.provider === 'codex'
                 ? CODEX_OUT_OF_CREDITS_RE.test(combined) || /5\s*hour.*limit|hourly.*limit/i.test(combined)
                 : /usage limit|rate limit|quota|too many requests/i.test(combined);
-            const cliSaysAuthRequired = profile.provider === 'codex'
+            const cliSaysAuthRequired = profile.provider === 'gemini' ? loginStatus === false : profile.provider === 'codex'
                 ? loginStatus === false || CODEX_AUTH_REQUIRED_RE.test(combined) || AGENT_AUTH_REQUIRED_RE.test(combined)
                 : loginStatus === false || AGENT_AUTH_REQUIRED_RE.test(combined);
             /**
@@ -12108,7 +12118,7 @@ async function verifyAgentLoginSession(profile) {
              * `codex login status` 는 파일만 보므로, 서버가 끊은 세션을 여기서만 잡을 수 있다.
              */
             let sessionProbe = 'unknown';
-            if (!timedOut && !quotaExceeded && !cliSaysAuthRequired && loginStatus === true) {
+            if (!timedOut && !quotaExceeded && !cliSaysAuthRequired && loginStatus === true && profile.provider === 'codex') {
                 try {
                     sessionProbe = await probeCodexSessionLive(profile);
                 }
@@ -12192,9 +12202,7 @@ function testAgentBinary(binaryPath, binaryName) {
         try {
             const { exec, execFile } = require('child_process');
             const isWindowsScript = process.platform === 'win32' && /\.(cmd|bat)$/i.test(binaryPath || binaryName);
-            // v3.8.755: 5초는 짧았다 — Gemini 는 98MB 번들이라 --version 만 3.1~3.6초(실측), 앱이 돌고 있거나
-            //   느린 PC 면 5초를 넘겨 멀쩡히 깔린 것을 "실행 안 됨" 으로 판정했다(실제 화면 시험에서 잡힘).
-            const timeout = binaryName === 'gemini' ? 30000 : 15000;
+            const timeout = 15000;
             const execOptions = {
                 timeout,
                 windowsHide: true,
@@ -12352,7 +12360,7 @@ electron_1.ipcMain.handle('sync-license-with-server', async (_evt, { serverUrl, 
  *
  * 사장님: "배지 에이전트로 선택했는데 너무 느리게 바뀌고"
  *
- * 감지 한 번은 `codex --version` · `claude --version` · `gemini --version` 을 **실제로 실행**한다
+ * 감지 한 번은 `codex --version` · `claude --version` · `agy --version` 을 **실제로 실행**한다
  * (각 5초 타임아웃). 윈도우에서 npm 셸(.cmd)은 node 를 새로 띄우므로 한 번에 수백 ms 씩 든다.
  *
  * 그런데 배지에서 에이전트를 한 번 고르면 상태 조회가 **세 번** 일어난다:
@@ -12459,7 +12467,7 @@ electron_1.ipcMain.handle('agent-mode:create-profile', async (_evt, args) => {
         const provider = normalizeAgentProvider(args?.provider);
         // Default: this PC's own login folder (~/.claude, ~/.codex). An isolated app folder is the
         // "advanced" choice and must be asked for (isolated: true). One system-home profile per provider is enough.
-        const wantsSystemHome = provider === 'muse-code' || (args?.isolated !== true && agentSystemHomeDir(provider) !== null);
+        const wantsSystemHome = provider === 'gemini' || provider === 'muse-code' || (args?.isolated !== true && agentSystemHomeDir(provider) !== null);
         if (wantsSystemHome) {
             const existing = loadAgentProfiles().find((item) => item.provider === provider && (0, agent_profile_state_1.usesSystemHome)(item));
             if (existing) {
@@ -12530,7 +12538,7 @@ electron_1.ipcMain.handle('agent-mode:import-system-login', async (_evt, args) =
             };
         }
         const primary = path.join(sourceDir, provider === 'claude' ? '.credentials.json' : 'auth.json');
-        if (!fs.existsSync(primary)) {
+        if (provider !== 'gemini' && !fs.existsSync(primary)) {
             return {
                 ok: false,
                 // v3.8.755: 고객은 터미널을 모른다 — 앱 안의 버튼으로 안내한다
@@ -12606,7 +12614,7 @@ electron_1.ipcMain.handle('agent-mode:check-login', async (_evt, args) => {
                 preferredId: normalizedProvider ? readPreferredAgentProfileIds()[normalizedProvider] : undefined,
             })
             || null;
-        if (profile && (args?.verify || profile.provider === 'muse-code')) {
+        if (profile && (args?.verify || profile.provider === 'gemini' || profile.provider === 'muse-code')) {
             const verification = await verifyAgentLoginSession(profile);
             const refreshedProfiles = refreshAgentProfileStatuses();
             const refreshedProfile = refreshedProfiles.find((item) => item.id === profile.id) || profile;
@@ -12698,7 +12706,7 @@ electron_1.ipcMain.handle('agent-mode:install-tool', async (evt, args) => {
         });
         invalidateAgentBinaryCache();
         invalidateAgentProgramLookups();
-        const tool = await detectAgentBinary(provider);
+        const tool = await detectAgentBinary(agentProviderInfo(provider).binary);
         const verified = tool.usable !== false && tool.installed;
         if ((install.exitCode !== 0 || install.timedOut) && !verified) {
             return {
@@ -12710,8 +12718,8 @@ electron_1.ipcMain.handle('agent-mode:install-tool', async (evt, args) => {
                 exitCode: install.exitCode,
                 tool,
                 error: install.timedOut
-                    ? `${provider === 'claude' ? 'Claude Code' : 'Codex'} 설치 시간이 초과되었습니다.`
-                    : `${provider === 'claude' ? 'Claude Code' : 'Codex'} 설치 명령이 실패했습니다.`,
+                    ? `${agentProviderLabel(provider)} 설치 시간이 초과되었습니다.`
+                    : `${agentProviderLabel(provider)} 설치 명령이 실패했습니다.`,
             };
         }
         return {
@@ -12723,8 +12731,8 @@ electron_1.ipcMain.handle('agent-mode:install-tool', async (evt, args) => {
             tool,
             verified,
             message: verified
-                ? `${provider === 'claude' ? 'Claude Code' : 'Codex'} 설치가 완료되었습니다.`
-                : `${provider === 'claude' ? 'Claude Code' : 'Codex'} 설치 명령은 끝났지만 실행 확인이 필요합니다.`,
+                ? `${agentProviderLabel(provider)} 설치가 완료되었습니다.`
+                : `${agentProviderLabel(provider)} 설치 명령은 끝났지만 실행 확인이 필요합니다.`,
         };
     }
     catch (error) {
@@ -12855,7 +12863,7 @@ electron_1.ipcMain.handle('agent-mode:start-login', async (_evt, args) => {
             command: launched.command,
             url: launched.url,
             browser: launched.browser,
-            message: `${profile.provider === 'claude' ? 'Claude Code' : 'Codex'} 로그인 창을 열었습니다.`,
+            message: `${agentProviderLabel(profile.provider)} 로그인 창을 열었습니다.`,
         };
     }
     catch (error) {
@@ -12889,8 +12897,8 @@ electron_1.ipcMain.handle('agent-mode:run-job', async (_evt, request) => {
                 currentName: access.currentName,
             };
         }
-        if (request?.provider === 'muse-code' && request?.profileId && !loadAgentProfiles().some(p => p.id === request.profileId && p.provider === 'muse-code')) {
-            return { ok: false, error: 'Muse Code 계정 선택을 확인해 주세요.' };
+        if (['muse-code', 'gemini'].includes(request?.provider || '') && request?.profileId && !loadAgentProfiles().some(p => p.id === request.profileId && p.provider === request.provider)) {
+            return { ok: false, error: '선택한 에이전트 계정을 확인해 주세요.' };
         }
         const profile = findAgentProfile(request?.profileId, request?.provider);
         if (!profile) {
@@ -16137,7 +16145,7 @@ electron_1.ipcMain.handle('generate-external-traffic-text-v2', async (_evt, payl
                 // v3.8.271: 폴백 X — 명확한 에러로 사용자에게 진단 정보 제공
                 return {
                     success: false,
-                    error: `AGENT_PROFILE_NOT_FOUND: ${payload.agentProvider} 프로필을 찾을 수 없습니다.\n\n환경설정 → AI 엔진에서:\n1. Codex/Claude Code/Gemini CLI 계정 로그인 확인\n2. CLI 설치 확인 (Codex: npm install -g @openai/codex, Claude Code: irm https://claude.ai/install.ps1 | iex, Gemini: npm install -g @google/gemini-cli)\n3. 다시 외부유입 글 생성 시도`,
+                    error: `AGENT_PROFILE_NOT_FOUND: ${payload.agentProvider} 프로필을 찾을 수 없습니다.\n\n환경설정 → AI 엔진에서:\n1. Codex/Claude Code/Antigravity CLI/Muse Code 계정 로그인 확인\n2. CLI 설치 확인 (Codex: npm install -g @openai/codex, Claude Code: irm https://claude.ai/install.ps1 | iex, Antigravity: https://antigravity.google/download/#antigravity-cli)\n3. 다시 외부유입 글 생성 시도`,
                 };
             }
             const accessStatus = await getAgentModeAccessStatus();

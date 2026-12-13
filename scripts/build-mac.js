@@ -4,6 +4,7 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const { spawnSync } = require('node:child_process');
 const { ensureSharpBinaries, packagedSharpProblems } = require('./mac-sharp-binaries.js');
+const { signingMode, finishMacBuild } = require('./mac-distribution.cjs');
 
 const root = path.resolve(__dirname, '..');
 const argv = process.argv.slice(2);
@@ -39,7 +40,8 @@ function printHelp() {
     '',
     'Options:',
     '  --arch arm64|x64|universal|both   macOS architecture to build',
-    '  --unsigned                   build without Developer ID signing for local tests',
+    '  --adhoc                      sign locally without Apple notarization',
+    '  --unsigned                   local test only, never publish',
     '  --publish                    upload dmg/zip/latest-mac.yml to configured GitHub Release',
     '',
     'Output:',
@@ -211,6 +213,7 @@ if (has('--help') || has('-h')) {
   process.exit(0);
 }
 
+const mode = signingMode(argv, process.env);
 ensureMacIcon();
 
 if (process.platform !== 'darwin') {
@@ -234,15 +237,12 @@ if (!['arm64', 'x64', 'universal', 'both'].includes(arch)) {
 }
 
 const env = { ...process.env };
-if (has('--unsigned')) {
-  env.CSC_IDENTITY_AUTO_DISCOVERY = 'false';
-  delete env.CSC_LINK;
-  delete env.CSC_KEY_PASSWORD;
-  delete env.CSC_NAME;
-  delete env.APPLE_ID;
-  delete env.APPLE_APP_SPECIFIC_PASSWORD;
-  delete env.APPLE_TEAM_ID;
-  console.warn('Building unsigned macOS package. Gatekeeper will warn users on first launch.');
+if (mode !== 'developer-id') {
+  for (const name of Object.keys(env)) {
+    if (/^(CSC_|APPLE_)/.test(name)) delete env[name];
+  }
+  if (mode === 'unsigned') env.CSC_IDENTITY_AUTO_DISCOVERY = 'false';
+  console.warn('macOS signing mode: ' + mode + '. No Apple notarization.');
 }
 
 run('npm', ['run', 'build'], env);
@@ -258,8 +258,13 @@ if (arch === 'universal') {
 } else {
   builderArgs.push('--' + arch);
 }
-if (has('--publish')) {
-  builderArgs.push('--publish', 'always');
+// Sign before the archive is created. A DMG ticket changes the final bytes,
+// so no upload is allowed until the metadata and blockmaps have been rebuilt.
+builderArgs.push('--publish', 'never');
+if (mode === 'developer-id') {
+  builderArgs.push('-c.forceCodeSigning=true', '-c.mac.notarize=true', '-c.dmg.sign=true');
+} else if (mode === 'adhoc') {
+  builderArgs.push('-c.mac.identity=-', '-c.mac.notarize=false', '-c.mac.timestamp=none');
 }
 
 run('npx', builderArgs, env);
@@ -268,4 +273,9 @@ const sharpProblems = packagedSharpProblems(path.join(root, outputDir), productN
 if (sharpProblems.length) {
   console.error(['Packaged app cannot load sharp:', ...sharpProblems].join('\n  '));
   process.exit(1);
+}
+if (mode !== 'unsigned') {
+  finishMacBuild({mode, arch, output:path.resolve(root,outputDir), productName,
+    prefix:artifactPrefix, version:packageJson.version, publish:has('--publish')})
+    .catch(error => { console.error(error.message); process.exitCode = 1; });
 }

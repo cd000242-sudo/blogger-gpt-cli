@@ -112,12 +112,12 @@ export async function runAgentConnect({
       if (kind === 'delayed') return stop(2, delayedReason(label), true);
     }
 
-    if (provider === 'muse-code' && kind === 'login' && !profile) {
+    if (['muse-code', 'gemini'].includes(provider) && kind === 'login' && !profile) {
       profile = await api.ensureProfile();
-      if (!profile?.id) return stop(3, 'Muse Code 계정을 준비하지 못했습니다.');
+      if (!profile?.id) return stop(3, label + ' 계정을 준비하지 못했습니다.');
       const status = await api.checkLogin(profile.id);
       if (status?.ready) kind = 'ready';
-      else if (!status?.authRequired) return stop(3, status?.message || 'Muse Code 구독을 확인해 주세요.');
+      else if (!status?.authRequired) return stop(3, status?.message || label + ' 계정을 확인해 주세요.');
     }
     if (kind === 'login') {
       currentStep = 3;
@@ -139,6 +139,7 @@ export async function runAgentConnect({
     }
 
     if (provider === 'muse-code') return {ok:true, step:4, reason:'Muse Code 구독을 확인했습니다. 글과 이미지에 같은 구독 한도를 사용합니다.'};
+    if (provider === 'gemini') return {ok:true, step:4, reason:'Antigravity CLI 로그인 확인 완료. 모델 사용 한도는 별도로 적용됩니다.'};
     currentStep = 4;
     say(4, `${label}에 짧은 질문을 보내 실제 답이 오는지 확인합니다…`);
     const answer = await api.verifyAnswer();

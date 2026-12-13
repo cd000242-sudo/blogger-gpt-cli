@@ -1,21 +1,4 @@
-/**
- * v3.8.608 — 세 번째 에이전트: Gemini CLI
- *
- * 사장님: "안티그래비티는없네요?" → 실측 결과 안티그래비티는 **IDE 창을 여는 런처**다.
- *   `antigravity-ide chat --help` 의 옵션이 전부 --maximize / --reuse-window / --new-window 로,
- *   창을 띄우고 멈춘다. 결과를 파일로 회수할 길이 없어 발행이 사람 손을 기다리며 선다.
- * 그래서 이미 깔려 있는 Gemini CLI 를 붙인다 (사장님 선택: "1").
- *
- * 실측(2026-08-30, gemini 0.51.0):
- *   -p / --prompt          헤드리스
- *   --approval-mode yolo   도구 승인 자동 (없으면 파일을 못 쓴다)
- *   -o json                결과 JSON
- *   GEMINI_CLI_HOME        프로필 격리 (번들에서 `|| join(os.homedir(), ".gemini")` 확인)
- *
- * ## 이 테스트가 지키는 것
- * 갈래가 `p === 'claude' ? A : B` 꼴이면 **세 번째는 조용히 codex 로 떨어진다** —
- * 골라도 안 바뀌고 에러도 없다. 그 꼴이 다시 생기지 않게 못을 박는다.
- */
+// The saved Google provider id is unchanged after migration to agy.
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -34,8 +17,8 @@ describe('제공자 표가 세 개를 안다', () => {
   });
 
   test('표에 실행 파일·격리 변수가 있다', () => {
-    expect(main).toMatch(/gemini:\s*\{[^}]*binary: 'gemini'/);
-    expect(main).toMatch(/gemini:\s*\{[^}]*envVar: 'GEMINI_CLI_HOME'/);
+    expect(main).toMatch(/gemini:\s*\{[^}]*binary: 'agy'/);
+    expect(main).toMatch(/gemini:\s*\{[^}]*envVar: ''/);
   });
 
   test('격리 변수를 표에서 찾는다 — 삼항으로 고르지 않는다', () => {
@@ -52,21 +35,17 @@ describe('제공자 표가 세 개를 안다', () => {
   });
 });
 
-describe('Gemini 실행 인자 — 실측한 플래그 그대로', () => {
-  test('헤드리스로 돈다', () => {
-    expect(main).toMatch(/geminiArgs\.push\('-p', prompt\)/);
+describe('Antigravity CLI', () => {
+  const agy = read('electron/antigravity-cli.ts');
+  test('use the system session and verify login without a model call', () => {
+    expect(main).toContain("args:['login','--status']");
+    expect(main).not.toContain('@google/gemini-cli');
   });
-
-  test('도구 승인을 자동으로 — 이게 없으면 파일을 못 쓴다', () => {
-    expect(main).toMatch(/'--approval-mode', 'yolo'/);
-  });
-
-  test('결과를 JSON 으로 받는다', () => {
-    expect(main).toMatch(/gemini[\s\S]{0,400}'--output-format', 'json'/);
-  });
-
-  test('작업 폴더를 작업 범위에 넣는다', () => {
-    expect(main).toMatch(/'--include-directories', jobDir/);
+  test('structured stdin and final responses without granting auto-approval', () => {
+    expect(agy).toContain("'--input-format','stream-json','--output-format','stream-json'");
+    expect(agy).not.toContain('dangerously-skip-permissions');
+    expect(agy).toContain("'--json-schema'");
+    expect(main).toContain('await runAgy(');
   });
 });
 
@@ -88,12 +67,12 @@ describe('사람에게 보여줄 이름이 세 번째에서 안 깨진다', () =
 describe('화면에서 고를 수 있다', () => {
   test('배지 드롭다운에 Gemini 가 있다', () => {
     expect(badges).toContain("{ id: 'gemini'");
-    expect(badges).toContain('Gemini CLI Agent');
+    expect(badges).toContain('Antigravity CLI Agent');
   });
 
   test('배지 표시가 Gemini 를 안다 — 모르면 Codex 로 보인다', () => {
     expect(script).toContain('gemini:');
-    expect(script).toContain('Gemini CLI Agent');
+    expect(script).toContain('Antigravity CLI Agent');
     expect(script).not.toContain("readJsonStorage('leadernamActiveAgentProvider', 'codex') === 'claude' ? 'claude' : 'codex'");
   });
 

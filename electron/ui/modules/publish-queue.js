@@ -153,7 +153,7 @@ function readQueueJsonStorage(key, fallback = '') {
  * 골라도 연속발행 화면에선 코덱스로 읽혀 라벨·준비확인이 엉뚱한 CLI 를 가리켰다.
  */
 const QUEUE_AGENT_PROVIDERS = ['codex', 'claude', 'gemini', 'muse-code'];
-const QUEUE_AGENT_LABELS = { codex: 'Codex', claude: 'Claude Code', gemini: 'Gemini CLI', 'muse-code': 'Muse Code' };
+const QUEUE_AGENT_LABELS = { codex: 'Codex', claude: 'Claude Code', gemini: 'Antigravity CLI', 'muse-code': 'Muse Code' };
 
 function normalizeQueueAgentProvider(value) {
   const raw = String(value || '').trim().toLowerCase();

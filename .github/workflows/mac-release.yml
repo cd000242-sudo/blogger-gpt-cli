@@ -1,7 +1,17 @@
-name: Build macOS Universal Release
+name: Build and verify macOS release
 
 on:
   workflow_dispatch:
+    inputs:
+      signing:
+        description: Signing mode
+        type: choice
+        options: [adhoc, developer-id]
+        default: adhoc
+      publish:
+        description: Upload verified files to the existing version tag
+        type: boolean
+        default: false
   release:
     types: [published]
 
@@ -10,8 +20,9 @@ permissions:
 
 jobs:
   build-mac:
-    name: Build universal DMG/ZIP
+    name: Verify Apple Silicon and Intel DMG/ZIP
     runs-on: macos-latest
+    timeout-minutes: 90
 
     steps:
       - name: Checkout
@@ -32,21 +43,31 @@ jobs:
             npm install
           fi
 
-      - name: Build and publish macOS universal release
+      - name: Build and verify macOS packages
+        env:
+          SIGNING: ${{ inputs.signing || 'developer-id' }}
+          CSC_LINK: ${{ inputs.signing != 'adhoc' && secrets.MAC_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ inputs.signing != 'adhoc' && secrets.MAC_CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ inputs.signing != 'adhoc' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ inputs.signing != 'adhoc' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ inputs.signing != 'adhoc' && secrets.APPLE_TEAM_ID || '' }}
+        run: |
+          if [ "$SIGNING" = adhoc ]; then
+            npm run dist:mac:adhoc
+          else
+            npm run dist:mac
+          fi
+
+      - name: Upload only verified assets, update manifest last
+        if: github.event_name == 'release' || inputs.publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || github.ref_name }}
         run: |
-          if [ -z "${CSC_LINK}" ]; then
-            echo "::warning::MAC_CSC_LINK is not set. Building unsigned artifacts; Gatekeeper and customer auto-update may not work reliably."
-            npm run release:mac:unsigned
-          else
-            npm run release:mac
-          fi
+          test "$RELEASE_TAG" = "v$(node -p 'require("./package.json").version')"
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "$RELEASE_TAG^{commit}")"
+          gh release upload "$RELEASE_TAG" release/*.dmg release/*.zip release/*.blockmap
+          gh release upload "$RELEASE_TAG" release/latest-mac.yml
 
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
@@ -56,4 +77,5 @@ jobs:
           path: |
             release/*.dmg
             release/*.zip
+            release/*.blockmap
             release/latest-mac.yml

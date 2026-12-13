@@ -151,24 +151,26 @@ describe('v3.8.755 Gemini — 배선', () => {
   test('예전 설치 길에도 gemini 갈래가 있다 — Codex 로 빠지지 않는다', () => {
     const body = between('function buildInlineAgentInstallProcess(', "const displayCommand = 'npm install -g @openai/codex';");
     expect(body).toContain("if (provider === 'gemini')");
-    expect(body).toContain('npm install -g @google/gemini-cli');
+    expect(main).toContain('https://antigravity.google/cli/install.ps1');
+    expect(main).toContain('https://antigravity.google/cli/install.sh');
   });
 
-  test('원클릭 설치가 gemini 를 공식 번들 설치로 보낸다', () => {
+  test('원클릭 설치가 Google 에이전트를 공식 설치기로 보낸다', () => {
     const body = between('async function installAgentForThisPc(', 'function runInlineAgentInstall(');
     expect(body).toContain("provider === 'gemini'");
-    expect(body).toContain('installGeminiPortable(');
+    expect(body).not.toContain('installGeminiPortable(');
     expect(body).not.toContain("provider !== 'codex') return runInlineAgentInstall");
   });
 
-  test('실행 확인 제한 시간 — Gemini 30초(번들 --version 만 3초대), 나머지 15초', () => {
+  test('네이티브 실행 확인 제한 시간 15초', () => {
     const body = between('function testAgentBinary(', 'async function detectAgentBinary(');
-    expect(body).toContain("const timeout = binaryName === 'gemini' ? 30_000 : 15_000;");
+    expect(body).toContain("const timeout = 15_000;");
     expect(body).not.toMatch(/timeout:\s*5000/);
   });
 
-  test('앱이 받아 둔 gemini.cmd 가 감지 후보 맨 앞', () => {
+  test('Antigravity CLI의 기본 설치 경로를 찾는다', () => {
     const body = between('function assembleAgentBinaryCandidates(', 'process.env.npm_config_prefix');
-    expect(body).toContain("readManagedGemini(path.join(toolsRoot(), 'gemini'))");
+    expect(body).toContain("'agy', 'bin', 'agy.exe'");
+    expect(body).toContain("'.local', 'bin', 'agy'");
   });
 });

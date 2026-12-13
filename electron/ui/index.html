@@ -1097,14 +1097,13 @@
                       <div style="font-size: 12px; color: #7dd3fc; font-weight: 800;">구독 사용량 차감</div>
                     </div>
 
-                    <!-- 💎 v3.8.608: Gemini CLI. 안티그래비티는 IDE 창을 여는 런처라 헤드리스가 안 된다(실측) -->
                     <div class="agent-card" data-agent-provider="gemini" role="button" tabindex="0"
                       style="cursor: pointer; background: rgba(15,23,42,0.55); border: 1px solid rgba(66,133,244,0.45); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 6px; transition: all 0.2s;">
                       <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-                        <span style="font-weight: 800; color: white; font-size: 13px;">💎 Gemini CLI Agent</span>
+                        <span style="font-weight: 800; color: white; font-size: 13px;">💎 Antigravity CLI Agent</span>
                         <span style="background: linear-gradient(135deg,#4285f4,#1a73e8); color: white; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px;">구독</span>
                       </div>
-                      <div style="font-size: 11px; color: rgba(255,255,255,0.55); line-height: 1.4;">Gemini 구독으로 실행 · 이미지는 별도 엔진</div>
+                      <div style="font-size: 11px; color: rgba(255,255,255,0.55); line-height: 1.4;">Google 계정으로 실행 · 이미지는 별도 엔진</div>
                       <div style="font-size: 12px; color: #8ab4f8; font-weight: 800;">구독 사용량 차감</div>
                     </div>
                     <div class="agent-card" data-agent-provider="muse-code" role="button" tabindex="0"
@@ -1175,7 +1174,7 @@
                       card.style.transform = active ? 'translateY(-1px)' : 'translateY(0)';
                     });
                     if (mode === 'agent' && currentBadge) {
-                      currentBadge.textContent = '현재: ' + (provider === 'claude' ? 'Claude Code Agent' : 'Codex Agent') + ' · 구독 사용량';
+                      currentBadge.textContent = '현재: ' + ({ claude: 'Claude Code', codex: 'Codex', gemini: 'Antigravity CLI', 'muse-code': 'Muse Code' })[provider] + ' Agent' + ' · 구독 사용량';
                     }
                     return mode;
                   }
@@ -9453,11 +9452,10 @@ function showEngineStartupGate() {
         + '</label>';
     };
 
-    var agentRows = [
-      { id: 'codex', name: 'Codex Agent' },
-      { id: 'claude', name: 'Claude Code Agent' },
-    ].map(function (a) {
-      return optHtml('agent:' + a.id, '🤖 ' + a.name, '비용 0', agentMode === 'agent' && agentProvider === a.id, 'eg-agent')
+    // Use the same provider cards in settings and on first launch.
+    var agentRows = Array.from(document.querySelectorAll('#textEnginePicker .agent-card[data-agent-provider]')).map(function (card) {
+      var a = { id: card.dataset.agentProvider, name: card.querySelector('span').textContent.trim() };
+      return optHtml('agent:' + a.id, a.name, '계정 연동', agentMode === 'agent' && agentProvider === a.id, 'eg-agent')
         // v3.8.714: 에이전트 안에서 모델까지 고른다 (페이블·오푸스·소넷 / 아스트라 등)
         + '<select class="eg-model" data-agent="' + a.id + '" title="이 에이전트가 쓸 모델"'
         + ' style="grid-column:span 1; width:100%; padding:7px 9px; border:1px solid rgba(148,163,184,.2);'
@@ -9494,7 +9492,7 @@ function showEngineStartupGate() {
       + '<p class="eg-sub">고르면 바로 저장됩니다. 나중에 환경설정에서 언제든 바꿀 수 있습니다.</p>'
       + '</div>'
       + '<div class="eg-body">'
-      + sectionHead('구독 에이전트', '설치·로그인 필요 · 구독 사용량으로 돌아 API 비용 0')
+      + sectionHead('구독 에이전트', '설치·로그인 필요 · 계정별 사용 한도 적용')
       + '<div class="eg-grid">' + agentRows + '</div>'
       + sectionHead('API 모델', 'API 키 필요 · 호출당 과금')
       + apiHtml

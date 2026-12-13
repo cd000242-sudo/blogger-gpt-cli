@@ -29,7 +29,7 @@ describe('system-home profile (no copy)', () => {
     expect(usesSystemHome(profile({ useSystemHome: true }))).toBe(true);
     expect(usesSystemHome(profile({ provider: 'claude', useSystemHome: true }))).toBe(true);
     expect(usesSystemHome(profile())).toBe(false);
-    expect(usesSystemHome(profile({ provider: 'gemini', useSystemHome: true }))).toBe(false);
+    expect(usesSystemHome(profile({ provider: 'gemini', useSystemHome: true }))).toBe(true);
   });
 
   test('the run env gets no CODEX_HOME for a system-home profile, and the isolated folder otherwise', () => {

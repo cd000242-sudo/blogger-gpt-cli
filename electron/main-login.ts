@@ -99,6 +99,10 @@ function createLoginWindow(parent?: BrowserWindow): Promise<boolean> {
     // 로그인 창 로드
     loginWindow.loadFile(loginHtmlPath).then(() => {
       loginWindow?.show();
+      if (process.platform === 'darwin' && process.env.ORBIT_MAC_SMOKE === '1' && loginWindow?.isVisible()) {
+        console.log('ORBIT_LOGIN_LOADED');
+        app.exit(0);
+      }
     }).catch((error) => {
       console.error('[LOGIN] 로그인 창 로드 실패:', error);
       // 폴백: 인라인 HTML 사용

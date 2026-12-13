@@ -92,12 +92,12 @@ describe('③ 제미나이를 코덱스로 접지 않는다', () => {
   });
 
   it('⭐ 큐가 제공자 이름을 표에서 찾는다 (제미나이가 "Codex" 로 불리지 않게)', () => {
-    expect(queue).toContain("gemini: 'Gemini CLI'");
+    expect(queue).toContain("gemini: 'Antigravity CLI'");
     expect(queue).toContain('QUEUE_AGENT_LABELS[provider]');
   });
 
   it('⭐ 에이전트 진행 모달도 제미나이를 제 이름으로 부른다', () => {
-    expect(posting).toContain("gemini: 'Gemini CLI'");
+    expect(posting).toContain("gemini: 'Antigravity CLI'");
   });
 });
 

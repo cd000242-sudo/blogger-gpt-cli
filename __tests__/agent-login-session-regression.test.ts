@@ -27,7 +27,7 @@ describe('agent login session regression', () => {
 
   test('check-login IPC verifies sessions when requested and updates stale profile status', () => {
     expect(mainSource).toContain("ipcMain.handle('agent-mode:check-login'");
-    expect(mainSource).toContain('args?.verify && profile');
+    expect(mainSource).toContain("profile && (args?.verify || profile.provider === 'gemini' || profile.provider === 'muse-code')");
     expect(mainSource).toContain('const verification = await verifyAgentLoginSession(profile)');
     expect(mainSource).toContain("updateAgentProfileStatus(profile.id, 'needs-login', { rejectedAuthStamp: readAgentAuthStamp(profile) })");
   });

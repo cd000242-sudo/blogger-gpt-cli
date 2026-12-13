@@ -30,7 +30,7 @@ const RUN_AGENT_JOB_BTN_ID = 'runCodexAgentJobBtn';
  * 표를 하나 두고 전부 여기를 지나게 한다.
  */
 const AGENT_PROVIDER_IDS = ['codex', 'claude', 'gemini', 'muse-code'];
-const AGENT_PROVIDER_LABELS = { codex: 'Codex', claude: 'Claude Code', gemini: 'Gemini CLI', 'muse-code': 'Muse Code' };
+const AGENT_PROVIDER_LABELS = { codex: 'Codex', claude: 'Claude Code', gemini: 'Antigravity CLI', 'muse-code': 'Muse Code' };
 function normalizeAgentProviderId(value) {
   const raw = String(value || '').toLowerCase();
   return AGENT_PROVIDER_IDS.includes(raw) ? raw : 'codex';
@@ -241,13 +241,6 @@ const AGENT_PROVIDER_META = {
     measuredStatus: 'Claude Pro/Max는 5시간 세션 기준으로 리셋되지만 메시지 길이, 모델, 기능, 현재 용량에 따라 달라져 남은 개수를 외부 앱에서 정확히 계산할 수 없습니다.',
     estimateText: '남은 글/이미지 개수는 표시하지 않습니다. 대신 공식 플랜 화면과 Claude Code 로그인 상태, 이 앱의 작업 기록만 분리해서 보여줍니다.',
   },
-  /**
-   * 💎 v3.8.612 — Gemini CLI.
-   *
-   * 사장님: "제미나이 cli가 배찌에는 연동되고 추가한것같은데 환경설정에는왜없니"
-   * 맞는 지적이다. v3.8.608 에서 배지·엔진 선택기에는 넣었는데 **이 표를 안 고쳤다.**
-   * 이 표가 없으면 계정을 추가할 화면 자체가 안 그려져서, 골라도 로그인을 할 수 없다.
-   */
   'muse-code': {
     id: 'muse-code', label: 'Muse Code', title: 'Muse Code 구독 Agent', profileButton: 'Meta 계정 준비',
     upgradeUrl: 'https://dev.meta.ai/docs/muse-code/subscriptions',
@@ -259,14 +252,14 @@ const AGENT_PROVIDER_META = {
   },
   gemini: {
     id: 'gemini',
-    label: 'Gemini CLI',
-    title: 'Gemini CLI 구독 Agent',
-    profileButton: 'Gemini 계정 준비',
+    label: 'Antigravity CLI',
+    title: 'Antigravity CLI 구독 Agent',
+    profileButton: 'Google 계정 준비',
     upgradeUrl: 'https://one.google.com/about/google-ai-plans/',
     planUrl: 'https://one.google.com/about/google-ai-plans/',
-    analyticsUrl: 'https://aistudio.google.com/usage',
-    docsUrl: 'https://github.com/google-gemini/gemini-cli',
-    measuredStatus: 'Google AI 구독(무료·Pro·Ultra)은 분당·일일 요청 한도로 운영되며, 남은 요청 수를 외부 앱에서 실시간으로 읽을 방법이 없습니다.',
+    analyticsUrl: 'https://antigravity.google/docs/cli/',
+    docsUrl: 'https://antigravity.google/download/#antigravity-cli',
+    measuredStatus: 'Antigravity CLI에서 로그인한 Google 계정을 사용합니다. 남은 사용량은 agy usage로 확인하세요.',
     estimateText: '남은 글/이미지 개수는 표시하지 않습니다. 로그인 상태와 이 앱의 작업 기록만 보여줍니다.',
   },
 };
@@ -1566,7 +1559,7 @@ function renderAgentImageSettingsPanel(provider) {
   const settings = loadAgentImageSettings();
   const disabled = false;
   const disabledAttr = disabled ? 'disabled aria-disabled="true"' : '';
-  const note = provider === 'muse-code' ? '썸네일과 소제목 이미지를 Muse Code 구독으로 생성합니다.' : provider === 'claude'
+  const note = provider === 'gemini' ? 'Antigravity CLI는 글을 작성합니다. 이미지는 별도로 선택한 이미지 엔진으로 생성합니다.' : provider === 'muse-code' ? '썸네일과 소제목 이미지를 Muse Code 구독으로 생성합니다.' : provider === 'claude'
     ? 'Claude Code는 글만 생성합니다. 실제 이미지는 선택한 앱 이미지 엔진/API로 별도 생성합니다.'
     : 'Codex는 글만 생성합니다. 실제 이미지는 선택한 앱 이미지 엔진/API로 별도 생성합니다.';
 
@@ -2285,7 +2278,7 @@ function ensureAgentSettingsSection() {
       <div class="agent-mode-execution-panel" id="agentExecutionPanel">
         <div class="agent-mode-panel-title">
           <strong>Agent 구독형</strong>
-          <span>3개월 이상 코드에서 Codex · Claude Code · Gemini CLI · Muse Code 구독 계정으로 실행합니다. API 키 입력칸은 꺼집니다.</span>
+          <span>3개월 이상 코드에서 Codex · Claude Code · Antigravity CLI · Muse Code 구독 계정으로 실행합니다. API 키 입력칸은 꺼집니다.</span>
         </div>
         <div class="agent-mode-tool-row" id="agentModeToolStatus"></div>
         <!-- v3.8.612: 탭도 표를 돌며 그린다. 손으로 적어 두면 제공자가 늘어도 화면은 그대로다 -->
@@ -4193,7 +4186,7 @@ async function installAgentTool(provider = state.activeAgentProvider, triggerBut
       output: normalizedProvider === 'codex'
         ? 'OpenAI 공식 Codex 를 내려받아 설치합니다(약 160MB · 인터넷 속도에 따라 1~5분).\n창을 닫지 말고 기다려주세요. 끝나면 로그인 창이 자동으로 열립니다.'
         : normalizedProvider === 'gemini'
-          ? 'Gemini CLI 와 실행에 필요한 Node.js 를 공식 사이트에서 내려받아 설치합니다(약 110MB · 1~5분).\n창을 닫지 말고 기다려주세요. 끝나면 로그인 창이 자동으로 열립니다.'
+          ? 'Google 공식 사이트에서 Antigravity CLI를 설치합니다.\n창을 닫지 말고 기다려주세요. 끝나면 로그인 창이 자동으로 열립니다.'
           : '공식 설치 명령 실행 중...',
       type: 'info',
     });
@@ -4422,9 +4415,9 @@ async function runAgentJob({ payload: inputPayload = null, button = null, source
   if (!profile) {
     throw new Error('Agent 계정 준비에 실패했습니다. 먼저 로그인 창 열기로 구독 계정 로그인을 진행해주세요.');
   }
-  if (profile.provider === 'muse-code' && !isAgentProfileReady(profile)) {
+  if (['gemini', 'muse-code'].includes(profile.provider) && !isAgentProfileReady(profile)) {
     const status = await checkAgentLoginStatus(profile.provider, profile.id, {verify:true});
-    if (!status?.ready) throw new Error(status?.message || 'Muse Code 구독을 확인해 주세요.');
+    if (!status?.ready) throw new Error(status?.message || '에이전트 계정 연결을 확인해 주세요.');
     profile = status.profile;
   }
   if (!isAgentProfileReady(profile)) {
