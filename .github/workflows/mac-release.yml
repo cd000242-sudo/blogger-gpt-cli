@@ -58,6 +58,12 @@ jobs:
             npm run dist:mac
           fi
 
+      - name: Check Chrome download and first launch on the native Mac
+        if: github.event_name == 'workflow_dispatch' && !inputs.publish
+        timeout-minutes: 5
+        continue-on-error: true
+        run: node scripts/mac-chrome-check.cjs
+
       - name: Upload only verified assets, update manifest last
         if: github.event_name == 'release' || inputs.publish
         env:
@@ -73,6 +79,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: leadernam-orbit-mac-universal
+          compression-level: 0
           if-no-files-found: error
           path: |
             release/*.dmg

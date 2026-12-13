@@ -158,8 +158,12 @@ describe('① 이 PC 로그인 가져오기 — 버튼과 핸들러가 맞물린
     expect(workshop).toContain("detail.querySelectorAll('[data-agent-import-system]')");
   });
 
-  it('⭐ 제미나이에는 버튼을 달지 않는다 — 인증을 파일 한 곳에 두지 않아 복사가 안 된다(실측 0.51.0)', () => {
-    expect(workshop).toContain("${provider === 'gemini' ? '' :");
+  it('Antigravity는 시스템 계정을 CLI로 확인하고 Muse Code는 전용 연결을 쓴다', () => {
+    const block = mainTs.slice(mainTs.indexOf("ipcMain.handle('agent-mode:import-system-login'"), mainTs.indexOf("ipcMain.handle('agent-mode:import-system-login'")+4000);
+    expect(block).toContain("provider !== 'gemini' && !fs.existsSync(primary)");
+    expect(block).toContain('verifyAgentLoginSession(profile)');
+    expect(workshop).toMatch(/provider === 'muse-code' \? '' : [^$]*data-agent-import-system=/);
+    expect(workshop).toContain("['gemini', 'muse-code'].includes(provider) ? 'hidden'");
   });
 
   it('⭐ 가져온 뒤 바로 서버에 확인한다 — 죽은 걸 가져와 놓고 준비됐다고 하면 안 된다', () => {

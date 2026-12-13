@@ -31,6 +31,7 @@ function printHelp() {
     '',
     'Usage:',
     '  npm run dist:mac',
+    '  npm run dist:mac:adhoc',
     '  npm run dist:mac:unsigned',
     '  npm run dist:mac:arm64',
     '  npm run dist:mac:arm64:unsigned',
@@ -221,8 +222,8 @@ if (process.platform !== 'darwin') {
     'macOS packages must be built on a Mac.',
     '',
     'Use a MacBook or Mac mini with Node installed, then run:',
-    '  npm ci',
-    '  npm run dist:mac:unsigned',
+    '  npm install',
+    '  npm run dist:mac:adhoc',
     '',
     'For a signed customer release, configure Apple Developer ID signing and run:',
     '  npm run dist:mac'
@@ -264,7 +265,7 @@ builderArgs.push('--publish', 'never');
 if (mode === 'developer-id') {
   builderArgs.push('-c.forceCodeSigning=true', '-c.mac.notarize=true', '-c.dmg.sign=true');
 } else if (mode === 'adhoc') {
-  builderArgs.push('-c.mac.identity=-', '-c.mac.notarize=false', '-c.mac.timestamp=none');
+  builderArgs.push('-c.mac.identity=-', '-c.mac.notarize=false', '-c.mac.timestamp=none', '-c.compression=normal');
 }
 
 run('npx', builderArgs, env);

@@ -1033,7 +1033,7 @@ function saveUsageSettings(settings) {
 function createFreshUsageState(now = Date.now()) {
   return {
     windowStartedAt: now,
-    used: { codex: 0, claude: 0 },
+    used: Object.fromEntries(AGENT_PROVIDER_IDS.map(id => [id, 0])),
     jobs: [],
   };
 }
@@ -1052,10 +1052,7 @@ function normalizeUsageState(raw, settings = loadUsageSettings()) {
 
   return {
     windowStartedAt: startedAt,
-    used: {
-      codex: Math.max(0, Number(raw?.used?.codex || 0)),
-      claude: Math.max(0, Number(raw?.used?.claude || 0)),
-    },
+    used: Object.fromEntries(AGENT_PROVIDER_IDS.map(id => [id, Math.max(0, Number(raw?.used?.[id]) || 0)])),
     jobs: Array.isArray(raw?.jobs) ? raw.jobs.slice(-80) : [],
   };
 }
@@ -1078,9 +1075,9 @@ function getUsageSummary(provider = 'codex') {
   const settings = loadUsageSettings();
   const usageState = loadUsageState(settings);
   const key = normalizeAgentProviderId(provider);
-  const limit = Math.max(1, Number(settings.limits[key] || DEFAULT_USAGE_LIMITS[key]));
+  const limit = DEFAULT_USAGE_LIMITS[key] == null ? null : Math.max(1, Number(settings.limits[key] || DEFAULT_USAGE_LIMITS[key]));
   const used = Math.max(0, Number(usageState.used[key] || 0));
-  const remaining = Math.max(0, limit - used);
+  const remaining = limit == null ? null : Math.max(0, limit - used);
   const nextResetAt = usageState.windowStartedAt + getUsageWindowMs(settings);
   return { settings, usageState, provider: key, limit, used, remaining, nextResetAt };
 }
@@ -1220,6 +1217,7 @@ function getToolInstalledLabel(tool) {
 function renderUsageCard(provider) {
   const summary = getUsageSummary(provider);
   const label = agentProviderLabel(provider);
+  if (summary.limit == null) return '';
   const percent = usagePercent(summary);
   const nextResetText = formatRemainingTime(summary.nextResetAt - Date.now());
   return `
@@ -1628,6 +1626,7 @@ function renderAgentProviderPanel() {
         ${allowed ? '' : `<span class="agent-mode-pill is-locked">${state.agentStatus?.ok === true ? '등급 부족' : '확인 중…'}</span>`}
       </div>
 
+      ${provider === 'gemini' ? '<p>Antigravity CLI는 이 기기에 로그인한 Google 계정으로 글을 작성합니다. 이미지는 선택한 이미지 엔진에서 생성합니다.</p>' : ''}
       ${provider === 'muse-code' ? '<p>글과 자동 이미지는 Muse Code 구독으로 생성합니다. API 키 없이 Meta 계정으로 로그인하세요. 구독이 없거나 한도를 소진하면 중지합니다.</p>' : ''}
       <div class="agent-connect-row">
         <button type="button" class="agent-mode-primary-action" data-agent-connect="${escapeHtml(provider)}" ${connect.disabled ? 'disabled' : ''}>${escapeHtml(connect.buttonLabel)}</button>
@@ -1645,7 +1644,7 @@ function renderAgentProviderPanel() {
             </div>
               <div>
                 <strong>공식 사용량 기준</strong>
-                <span>${provider === 'muse-code' ? '5시간 · 주간 공유 한도' : provider === 'claude' ? '5시간 세션/동적 제한' : 'Plus/Pro 또는 Workspace Analytics'}</span>
+                <span>${provider === 'gemini' ? 'Google 계정별 한도 · agy usage' : provider === 'muse-code' ? '5시간 · 주간 공유 한도' : provider === 'claude' ? '5시간 세션/동적 제한' : 'Plus/Pro 또는 Workspace Analytics'}</span>
               </div>
             <div>
               <strong>이 앱 작업 기록</strong>
@@ -1669,7 +1668,7 @@ function renderAgentProviderPanel() {
           </div>
 
           <!-- v3.8.282: 플랜별 글 작성 가능 수 — 도구 선택 도움 -->
-          ${provider === 'muse-code' ? '' : provider === 'claude' ? `
+          ${['gemini', 'muse-code'].includes(provider) ? '' : provider === 'claude' ? `
           <div style="margin-top:14px;padding:14px;background:rgba(34,197,94,0.05);border:1px solid rgba(34,197,94,0.25);border-radius:10px;">
             <div style="font-size:13px;font-weight:800;color:#86efac;margin-bottom:10px;">📊 Claude Code 플랜별 글 작성 가능 수 (v3.8.281 single shot 기준)</div>
             <table style="width:100%;border-collapse:collapse;font-size:11px;">
@@ -1753,10 +1752,10 @@ function renderAgentProviderPanel() {
         <aside class="agent-mode-action-panel">
           <strong>빠른 작업</strong>
           ${tool?.installed ? '' : `<button type="button" class="agent-mode-primary-action" data-install-agent="${escapeHtml(provider)}">${escapeHtml(`${meta.label} 설치하기`)}</button>`}
-          ${provider === 'gemini' ? '' : `
+          ${provider === 'muse-code' ? '' : `
           <!-- v3.8.766: 복사하지 않고 이 PC 로그인 폴더를 그대로 쓴다(복사본은 1회용 토큰 때문에 죽었다). 기본 선택지라 맨 앞에 둔다. -->
           <button type="button" class="agent-mode-primary-action" data-agent-import-system="${escapeHtml(provider)}">PC 로그인 그대로 쓰기</button>`}
-          <details class="agent-mode-advanced" ${provider === 'muse-code' ? 'hidden' : ''}>
+          <details class="agent-mode-advanced" ${['gemini', 'muse-code'].includes(provider) ? 'hidden' : ''}>
             <summary>고급</summary>
             <button type="button" class="agent-mode-primary-action" data-agent-add-account="${escapeHtml(provider)}">따로 쓸 계정 만들기</button>
           </details>

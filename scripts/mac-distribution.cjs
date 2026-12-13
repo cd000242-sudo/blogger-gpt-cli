@@ -82,7 +82,7 @@ async function finishMacBuild({mode, arch, output, productName, prefix, version,
       }
     } finally {
       run('hdiutil',['detach',mount]);
-      fs.rmdirSync(mount);
+      if (fs.existsSync(mount)) fs.rmdirSync(mount);
     }
     // Stapling and ad-hoc signing both modify DMG bytes after electron-builder exits.
     const {executeAppBuilderAsJson} = require('app-builder-lib/out/util/appBuilder');
