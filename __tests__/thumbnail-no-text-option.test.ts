@@ -33,8 +33,8 @@ describe('썸네일 텍스트 미포함 — 프롬프트 계층', () => {
   it('제목 오버레이 지시를 텍스트 금지로 교체한다', () => {
     expect(thumbnailSource).toContain('const thumbnailTextRule = noTextOverlay');
     expect(thumbnailSource).toContain('5. NO TEXT: ABSOLUTELY NO text, letters, words, numbers, or symbols anywhere in the image');
-    // 체크 해제 시의 기존 문구는 그대로 남아 있어야 한다
-    expect(thumbnailSource).toContain('5. TEXT OVERLAY: Include the title as stylish KOREAN text overlay');
+    // 체크 해제 시 실제 한글 제목이 오버레이 지시에 포함되어야 한다.
+    expect(thumbnailSource).toContain('5. TEXT OVERLAY: Render this exact Korean title as a stylish overlay: ${JSON.stringify(title)}');
   });
 
   it('디스패처가 텍스트 허용 여부를 단일 게이트로 판단한다', () => {

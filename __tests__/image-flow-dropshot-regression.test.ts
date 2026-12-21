@@ -126,7 +126,7 @@ describe('image Flow and Dropshot UI regression guard', () => {
 
     expect(dropshot).toContain("input[role=\"switch\"]");
     expect(dropshot).toContain('async function ensureDropshotNanoBananaProModel');
-    expect(dropshot).toContain("page.locator('button').nth(controls.modelPickerIndex).click({ force: true, timeout: 5_000 })");
+    expect(dropshot).toContain("page.locator('button').nth(controls.modelPickerIndex).click({ timeout: 5_000 })");
     expect(dropshot).toContain('await unlimitedSwitch.check({ force: true, timeout: 5_000 })');
     expect(dropshot).toContain('무제한 모드 ON 확인');
     expect(dropshot).toContain("button[aria-label=\"decrease\"]");
@@ -159,7 +159,8 @@ describe('image Flow and Dropshot UI regression guard', () => {
     expect(dropshot).toContain('자동완성');
     expect(dropshot).toContain('hasExplicitGenerateIntent');
     expect(dropshot).toContain('buttonIndex: allButtons.indexOf(best.button)');
-    expect(dropshot).toContain('await button.click({ force: true, timeout: 5_000 })');
+    expect(dropshot).toContain('await button.click({ timeout: 5_000 })');
+    expect(dropshot).toContain('!verified.unlimitedEnabled || verified.imageCount !== 1');
     expect(dropshot).toContain('Playwright 실제 클릭 완료');
     expect(dropshot).not.toContain('best.button.click()');
     expect(dropshot).toContain("page.on?.('response', onResponse)");

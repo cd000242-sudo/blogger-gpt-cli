@@ -2098,7 +2098,7 @@ window.updateBatchImageCost = function () {
   const valueEl = document.getElementById('batchCostValue');
   if (valueEl) {
     if (/^dropshot/.test(engine)) {
-      valueEl.textContent = `🍌 리더스 나노바나나 무제한 (구독자 무제한, 추가비용 0원)`;
+      valueEl.textContent = `🍌 리더스 나노바나나 무제한 (Pro 또는 2 Lite 무제한 권한 필요)`;
     } else {
       valueEl.textContent = totalCost === 0 ? '🎉 무료' : `${totalCost.toLocaleString()}원`;
     }
@@ -2184,20 +2184,10 @@ window.refreshDropshotLoginStatus = async function (options = {}) {
       if (title) title.textContent = '로그인됨 · 생성 연동 필요';
       if (sub) sub.textContent = `${normalized.userName || normalized.email || normalized.userId || '로그인 세션'} — ${normalized.message || '실제 생성 버튼을 확인하지 못했습니다.'}`;
       if (loginBtn) loginBtn.style.display = 'inline-block';
-    } else if (normalized.subscription === 'pro') {
-      if (icon) icon.textContent = '✅';
-      if (title) title.textContent = `실행 준비 완료 · Pro 구독자`;
-      if (sub) sub.textContent = `로그인: ${normalized.userName || normalized.email || normalized.userId || '확인됨'} · 이미지당 추가비용 0원`;
-      if (loginBtn) loginBtn.style.display = 'none';
-    } else if (normalized.subscription === 'free') {
-      if (icon) icon.textContent = '⚠️';
-      if (title) title.textContent = `실행 준비 완료 · 무료 사용자`;
-      if (sub) sub.textContent = `로그인: ${normalized.userName || normalized.email || '확인됨'} · creditCost 75/장 (quota 소진 시 자동 실패)`;
-      if (loginBtn) loginBtn.style.display = 'none';
     } else {
-      if (icon) icon.textContent = '⚠️';
-      if (title) title.textContent = `실행 준비 완료 · 연동됨`;
-      if (sub) sub.textContent = `${normalized.userName || normalized.email || normalized.userId || '세션 확인됨'} — Dropshot 플랜 API가 응답하지 않아 Pro/무료 여부를 확정하지 못했습니다. 생성은 시도할 수 있지만 무제한 사용 가능 상태로 보지 않습니다.`;
+      if (icon) icon.textContent = '✅';
+      if (title) title.textContent = '실행 준비 완료 · 연동됨';
+      if (sub) sub.textContent = normalized.subscriptionLabel || '무제한 모드 확인 완료';
       if (loginBtn) loginBtn.style.display = 'none';
     }
   } catch (e) {

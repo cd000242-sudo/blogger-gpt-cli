@@ -83,6 +83,15 @@ describe('classifyDropshotSessionResponse', () => {
 });
 
 describe('verifyDropshotGenerationSession - signed-out wording', () => {
+  it('an expired cookie cannot override an explicit signed-out reply', async () => {
+    const page = fakePage(() => ({ status: 200, body: 'null' }), [
+      { domain: '.dropshot.io', name: 'ds.session-token.0', value: 'x'.repeat(120) },
+    ]);
+    const { value } = await settle(mod.verifyDropshotGenerationSession(page));
+    expect(value.authenticated).toBe(false);
+    expect(value.message).toBe(EXPIRED);
+  });
+
   it('200 + null for the whole window ends with the clear "login expired" message', async () => {
     const page = fakePage(() => ({ status: 200, body: 'null' }));
     const { value } = await settle(mod.verifyDropshotGenerationSession(page));

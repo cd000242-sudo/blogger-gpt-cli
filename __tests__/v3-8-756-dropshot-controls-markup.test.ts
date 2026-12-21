@@ -94,6 +94,7 @@ describe('v3.8.756 드롭샷 보드 컨트롤 찾기', () => {
     expect(active).not.toContain(`'button[aria-label="decrease"]'`);
     expect(active).toContain('page.locator(DROPSHOT_SWITCH_SELECTOR)');
     expect(active).toContain('page.locator(DROPSHOT_DECREASE_SELECTOR)');
-    expect(active).toContain('}, DROPSHOT_SWITCH_SELECTOR);');
+    expect(active).toContain('switchSelector: DROPSHOT_SWITCH_SELECTOR');
+    expect(active).toContain('if (editor.unlimitedEnabled &&');
   });
 });

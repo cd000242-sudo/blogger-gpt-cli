@@ -653,6 +653,7 @@ async function attemptEngineWithRetry(
     const result = await tryEngine(engine, prompt, keyword, env, onLog, isThumbnail, contentMode, extra);
     if (result.ok) return result;
     last = result;
+    if (engine === 'dropshot-nanobanana-pro' && /유료 크레딧 모드|로그인이 만료|크레딧 비용/.test(result.error || '')) break;
 
     const c = classifyImageError(result.error || '');
     if (!c.bypassable) break; // 우회 불가 → 재시도 무의미, 폴백으로
@@ -1455,7 +1456,7 @@ async function _tryEngineInternal(
     case 'dropshot-nanobanana-pro':
     case 'dropshot': {
       try {
-        console.log(`[DISPATCH] 🍌 Dropshot nano-banana-pro (UI 자동화) 시도...`);
+        console.log(`[DISPATCH] 🍌 Dropshot 나노바나나 무제한 모드 확인 중...`);
         const { makeDropshotImage } = await import('./dropshotGenerator');
         // v3.6.0: extra.referenceImageList로 i2i 모드 활성 (쇼핑 모드의 productImages 등)
         const refImageList = (extra as any)?.referenceImageList as string[] | undefined;
@@ -1491,7 +1492,8 @@ async function _tryEngineInternal(
           onLog,
         );
         if (result.ok) {
-          return { ok: true, dataUrl: result.dataUrl, source: refImageList?.length ? `Dropshot nano-banana-pro (i2i ${refImageList.length}장)` : 'Dropshot nano-banana-pro' };
+          const source = 'Dropshot ' + (result.model || '나노바나나');
+          return { ok: true, dataUrl: result.dataUrl, source: refImageList?.length ? `${source} (i2i ${refImageList.length}장)` : source };
         }
         const detail = result.error || '사유 미상';
         console.log(`[DISPATCH] ⚠️ Dropshot 실패: ${detail}`);

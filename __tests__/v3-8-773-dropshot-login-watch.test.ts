@@ -201,7 +201,10 @@ describe('loginDropshot end to end with fake browsers: login finished, tab still
       if (code.includes('textLength')) return { ready: true, textLength: 100, controls: 5, title: 't', url: LOGIN };
       if (code.includes('res.text()')) return { status: 200, text: state.signedIn ? USER_BODY : 'null' };
       if (code.includes('res.json()')) return state.signedIn ? { ok: true, userId: 'u1', userName: '박성현', email: '' } : { ok: false, status: 200 };
-      if (code.includes('ancestorsContain')) return true;
+      if (code.includes('ancestorsContain')) return {
+        selectedNanoBananaPro: true, modelPickerIndex: 1, unlimitedSwitchIndex: 0,
+        unlimitedEnabled: true, imageCount: 1, imageCountDecreaseIndex: 0,
+      };
       if (code.includes('isBadButton')) return { ready: true, clicked: false, detail: 'ok', candidate: '생성' };
       return null;
     });
@@ -209,6 +212,7 @@ describe('loginDropshot end to end with fake browsers: login finished, tab still
     const make = (url: string, signedIn: boolean, cookies: any[] = [], stay = false) => {
       const state = { signedIn };
       const page: any = { ...fakePage(url, stay ? () => undefined : undefined), evaluate: evaluate(state), bringToFront: jest.fn(async () => undefined) };
+      page.locator = () => ({ nth: () => ({ evaluate: async () => true }) });
       const ctx: any = {
         ...fakeContext([page], { cookies, session: () => ({ status: 200, text: signedIn ? USER_BODY : 'null' }) }),
         addInitScript: async () => undefined, close: jest.fn(async () => undefined), on: () => undefined, browser: () => null,
@@ -224,7 +228,7 @@ describe('loginDropshot end to end with fake browsers: login finished, tab still
     const { loginDropshot } = await import('../src/core/dropshotGenerator');
     const result = await loginDropshot();
     expect(loginWindow.page.goto.mock.calls.map((c: any[]) => c[0])).toContain(BOARD);
-    expect(result).toMatchObject({ loggedIn: true, message: '로그인 완료' });
+    expect(result).toMatchObject({ loggedIn: true, message: '로그인 완료', ready: true });
     jest.restoreAllMocks();
   }, 30_000);
 });

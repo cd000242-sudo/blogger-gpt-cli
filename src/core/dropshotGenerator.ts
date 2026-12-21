@@ -1,14 +1,12 @@
 /**
  * 🍌 Dropshot 이미지 생성 엔진 (UI 자동화 방식)
  *
- * dropshot.io의 nano-banana-pro 모델을 Playwright UI 조작으로 자동 사용.
- * - API 직접 호출은 Cognito refresh token 외부 흐름 우회 불가능 → UI 조작으로 우회
+ * 드롭샷 이미지 보드의 Nano Banana Pro 또는 2 Lite 무제한 모드 사용.
  * - 같은 profile 영구 세션 (~/.blogger-gpt/dropshot-profile/)
  * - 결과는 DOM의 `<img src="data:image/png;base64,...">`에서 직접 scrape
  *
  * ⚠️ 비용:
- * - Pro 구독자: 무제한 (isUnlimited)
- * - 무료 사용자: creditCost 75/이미지 — 무료 quota 소진 시 자동 실패
+ * - 구독명으로 추정하지 않고 실제 모델·무제한 스위치·수량·생성 버튼을 확인한다.
  *
  * 패턴 출처: docs/IMAGE_SITE_AUTOMATION_PORTING.md
  */
@@ -365,6 +363,10 @@ async function ensureDropshotControlsLegacy(page: any, onLog?: (m: string) => vo
 
 type DropshotEditorControls = {
   selectedNanoBananaPro: boolean;
+  selectedLite: boolean;
+  liteOptionIndex: number;
+  unlimitedEnabled: boolean;
+  imageCount: number;
   modelPickerIndex: number;
   nanoBananaOptionIndex: number;
   unlimitedSwitchIndex: number;
@@ -383,34 +385,46 @@ export async function inspectDropshotEditorControls(page: any): Promise<Dropshot
     };
     const ancestorsContain = (node: Element | null, pattern: RegExp, limit: number): boolean => {
       let current = node;
-      for (let depth = 0; depth < limit && current; depth += 1, current = current.parentElement) {
+      for (let depth = 0; depth < limit && current && !current.matches('form,body'); depth += 1, current = current.parentElement) {
         const text = String((current as HTMLElement).innerText || current.textContent || '');
         if (pattern.test(text)) return true;
       }
       return false;
     };
     const buttons = Array.from(document.querySelectorAll('button')) as HTMLButtonElement[];
-    const modelPickerIndex = buttons.findIndex((button) => isVisible(button)
-      && /모델\s*변경|change\s*model/i.test(button.innerText || button.textContent || ''));
-    const modelPickerText = modelPickerIndex >= 0
-      ? (buttons[modelPickerIndex]?.innerText || buttons[modelPickerIndex]?.textContent || '')
-      : '';
-    const selectedNanoBananaPro = modelPickerIndex >= 0
-      && /나노\s*바나나\s*프로|nano\s*banana\s*pro/i.test(modelPickerText);
-    const nanoBananaOptionIndex = buttons.findIndex((button) => {
-      if (!isVisible(button)) return false;
-      const text = button.innerText || button.textContent || '';
-      return /나노\s*바나나\s*프로|nano\s*banana\s*pro/i.test(text)
-        && /무제한|unlimited/i.test(text)
-        && !/모델\s*변경|change\s*model/i.test(text);
-    });
+    // The new board keeps hidden audio and video forms mounted. Preserve global
+    // indices for Playwright, but only inspect the visible image editor.
+    const label = (b: HTMLButtonElement) =>
+      [b.innerText || b.textContent, b.title, b.getAttribute('aria-label')].filter(Boolean).join(' ');
+    const picker = /모델\s*변경|change\s*model/i;
+    const pro = /나노\s*바나나\s*프로|nano\s*banana\s*pro\b/i;
+    const lite = /나노\s*바나나\s*2\s*라이트|nano\s*banana\s*2\s*lite\b/i;
+    const modelPickerIndex = buttons.findIndex(b => isVisible(b) && picker.test(label(b))
+      && (pro.test(label(b)) || lite.test(label(b)) || !b.closest('form') || !!b.closest('form')?.querySelector(decreaseSelector)));
+    const modelButton = buttons[modelPickerIndex];
+    const form = modelButton?.closest('form');
+    const inEditor = (e: Element) => !form || form.contains(e);
+    const modelPickerText = modelButton ? label(modelButton) : '';
+    const selectedNanoBananaPro = pro.test(modelPickerText);
+    const selectedLite = lite.test(modelPickerText);
+    const option = (model: RegExp) => buttons.findIndex(b => isVisible(b) && !b.disabled
+      && !picker.test(label(b)) && model.test(label(b)) && /무제한|unlimited/i.test(label(b)));
+    const nanoBananaOptionIndex = option(pro);
+    const liteOptionIndex = option(lite);
     const switches = Array.from(document.querySelectorAll(switchSelector)) as HTMLElement[];
-    const unlimitedSwitchIndex = switches.findIndex((sw) => ancestorsContain(sw, /무제한\s*모드|unlimited\s*mode/i, 7));
+    const unlimitedSwitchIndex = switches.findIndex(sw => inEditor(sw)
+      && (isVisible(sw) || isVisible(sw.closest('label')))
+      && ancestorsContain(sw, /무제한\s*모드|unlimited\s*mode/i, 3));
+    const sw = switches[unlimitedSwitchIndex];
+    const unlimitedEnabled = !!sw && ((sw as HTMLInputElement).checked === true
+      || sw.getAttribute('aria-checked') === 'true' || sw.getAttribute('data-state') === 'checked');
     const decreaseButtons = Array.from(document.querySelectorAll(decreaseSelector)) as HTMLButtonElement[];
-    const imageCountDecreaseIndex = decreaseButtons.findIndex((button) => ancestorsContain(button.parentElement, /무제한\s*모드|unlimited\s*mode/i, 5)
-      || /\d+\s*장/.test(String(button.parentElement?.innerText || '')));
+    const imageCountDecreaseIndex = decreaseButtons.findIndex(b => inEditor(b) && isVisible(b)
+      && /\d+\s*장/.test(String(b.parentElement?.innerText || '')));
+    const imageCount = Number(decreaseButtons[imageCountDecreaseIndex]?.parentElement?.innerText.match(/(\d+)\s*장/)?.[1] || 0);
     return {
       selectedNanoBananaPro,
+      selectedLite, liteOptionIndex, unlimitedEnabled, imageCount,
       modelPickerIndex,
       nanoBananaOptionIndex,
       unlimitedSwitchIndex,
@@ -429,9 +443,9 @@ async function waitForDropshotEditorControls(page: any, timeoutMs = 18_000): Pro
       lastControls = controls;
       // v3.8.376: 모델 버튼만 뜬 하이드레이션 중간 스냅샷을 그대로 쓰면 이후 nth(index)가
       //   다른 스위치를 집을 수 있다 — 무제한 토글 인덱스까지 잡힌 뒤에만 반환한다.
-      //   (데드라인 마지막 2초는 기존 조건으로 완화 — 토글이 진짜 없는 레이아웃 폴백)
-      if (controls.modelPickerIndex >= 0 && controls.unlimitedSwitchIndex >= 0) return controls;
-      if (controls.modelPickerIndex >= 0 && Date.now() > deadline - 2_000) return controls;
+      //   Pro 유료 전용 화면에는 스위치가 없으므로 수량까지 뜨면 모델 목록을 검사한다.
+      if (controls.modelPickerIndex >= 0 && controls.unlimitedSwitchIndex >= 0 && controls.imageCount > 0) return controls;
+      if (controls.modelPickerIndex >= 0 && controls.imageCountDecreaseIndex >= 0 && Date.now() > deadline - timeoutMs + 2_000) return controls;
     } catch (error: any) {
       lastError = error?.message || String(error);
     }
@@ -461,25 +475,43 @@ async function getDropshotEditorDiagnostics(page: any): Promise<string> {
 }
 
 async function ensureDropshotNanoBananaProModel(page: any, controls: DropshotEditorControls, onLog?: (m: string) => void): Promise<DropshotEditorControls> {
-  if (controls.selectedNanoBananaPro) return controls;
+  if ((controls.selectedNanoBananaPro || controls.selectedLite) && controls.unlimitedSwitchIndex >= 0) return controls;
   if (controls.modelPickerIndex < 0) {
     throw new Error('Dropshot 모델 선택 버튼을 찾지 못했습니다. 사이트 UI 변경 여부를 확인해주세요.');
   }
 
-  await page.locator('button').nth(controls.modelPickerIndex).click({ force: true, timeout: 5_000 });
-  await wait(500);
-  const pickerOpen = await inspectDropshotEditorControls(page);
-  if (pickerOpen.nanoBananaOptionIndex < 0) {
-    throw new Error('Dropshot 나노 바나나 프로 무제한 모델을 찾지 못했습니다. 계정 권한과 모델 목록을 확인해주세요.');
+  const picker = page.locator('button:visible[title*="모델 변경"],button:visible[aria-label*="모델 변경"]');
+  if (await picker.count() === 1) await picker.click({ timeout: 5000 });
+  else await page.locator('button').nth(controls.modelPickerIndex).click({ timeout: 5_000 });
+  let choosePro = false;
+  let found = false;
+  for (let i = 0; i < 12 && !found; i++) {
+    await wait(250);
+    const pickerOpen = await inspectDropshotEditorControls(page);
+    choosePro = pickerOpen.nanoBananaOptionIndex >= 0 && !controls.selectedNanoBananaPro;
+    found = choosePro || pickerOpen.liteOptionIndex >= 0;
   }
-  await page.locator('button').nth(pickerOpen.nanoBananaOptionIndex).click({ force: true, timeout: 5_000 });
-  await wait(800);
-  const selected = await inspectDropshotEditorControls(page);
-  if (!selected.selectedNanoBananaPro) {
-    throw new Error('Dropshot 나노 바나나 프로 모델 선택을 확인하지 못했습니다.');
+  if (!found) {
+    await page.keyboard.press('Escape');
+    throw new Error('Dropshot 모델 목록에서 Nano Banana Pro 또는 2 Lite 무제한 옵션을 확인하지 못했습니다.');
   }
-  onLog?.('🍌 [Dropshot] 나노 바나나 프로 무제한 모델 선택 확인');
+  // Other panels mount while the picker opens, shifting every button index.
+  const modelName = choosePro ? /나노\s*바나나\s*프로|nano\s*banana\s*pro\b/i : /나노\s*바나나\s*2\s*라이트|nano\s*banana\s*2\s*lite\b/i;
+  await page.locator('button:visible').filter({ hasText: modelName }).filter({ hasText: /무제한|unlimited/i })
+    .first().click({ timeout: 5_000 });
+  const selected = await waitForDropshotEditorControls(page, 6000);
+  if (choosePro ? !selected.selectedNanoBananaPro : !selected.selectedLite) {
+    throw new Error('Dropshot 나노 바나나 모델 선택을 확인하지 못했습니다.');
+  }
+  onLog?.('🍌 [Dropshot] ' + (selected.selectedLite ? 'Nano Banana 2 Lite' : 'Nano Banana Pro') + ' 선택 확인');
   return selected;
+}
+
+// The site can wrap a fixed overlay in a zero-size dialog. The backdrop,
+// not the dialog itself, receives the click.
+async function hasDropshotDialog(page: any): Promise<boolean> {
+  return page.evaluate(() => Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]'))
+    .some(el => el.getBoundingClientRect().width > 0 && getComputedStyle(el).visibility !== 'hidden'));
 }
 
 /** v3.8.756: 실제 보드에 대고 확인할 수 있게 내보낸다(사이트가 모양을 또 바꾸면 바로 잴 수 있게) */
@@ -488,6 +520,13 @@ export async function ensureDropshotControls(page: any, onLog?: (m: string) => v
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
       let controls = await waitForDropshotEditorControls(page);
+      // A full-screen promotion intercepts even forced pointer clicks.
+      if (await hasDropshotDialog(page)) {
+        await page.keyboard.press('Escape');
+        await wait(600);
+        if (await hasDropshotDialog(page)) throw new Error('드롭샷 보드에 열린 팝업을 닫지 못했습니다.');
+        controls = await inspectDropshotEditorControls(page);
+      }
       controls = await ensureDropshotNanoBananaProModel(page, controls, onLog);
 
       if (controls.unlimitedSwitchIndex < 0) {
@@ -497,7 +536,7 @@ export async function ensureDropshotControls(page: any, onLog?: (m: string) => v
       // v3.8.756: 버튼형 스위치는 checked 가 없다 — aria-checked · data-state 로 읽는다
       const readSwitchState = () => unlimitedSwitch.evaluate((el: any) => el.checked === true
         || el.getAttribute('aria-checked') === 'true'
-        || el.getAttribute('data-state') === 'checked');
+        || el.getAttribute('data-state') === 'checked', undefined, { timeout: 2500 });
       let unlimitedEnabled = await readSwitchState();
       if (!unlimitedEnabled) {
         // v3.8.376: sr-only input은 직접 클릭이 실제 토글로 이어지지 않는다 (연속발행 "인증오류"의 주범).
@@ -506,7 +545,7 @@ export async function ensureDropshotControls(page: any, onLog?: (m: string) => v
         const handle = await unlimitedSwitch.elementHandle().catch(() => null);
         if (handle) {
           const parentHandle = await handle.evaluateHandle(
-            (el: any) => el.closest('label') || el.closest('button') || el.parentElement,
+            (el: any) => el.closest('button') || el.closest('label') || el.parentElement,
           ).catch(() => null);
           const parentEl = parentHandle?.asElement?.();
           if (parentEl) {
@@ -518,6 +557,9 @@ export async function ensureDropshotControls(page: any, onLog?: (m: string) => v
       }
       if (!unlimitedEnabled) {
         // 부모 클릭도 실패하면 기존 방식 재시도 (일부 렌더링에서는 직접 클릭이 유효)
+        if (await hasDropshotDialog(page)) {
+          throw new Error('드롭샷에서 무제한 이용 권한 또는 추가 확인이 필요합니다. 유료 크레딧 모드로는 자동 생성하지 않습니다.');
+        }
         try {
           await unlimitedSwitch.check({ force: true, timeout: 5_000 });
         } catch {
@@ -526,33 +568,30 @@ export async function ensureDropshotControls(page: any, onLog?: (m: string) => v
         await wait(500);
         unlimitedEnabled = await readSwitchState();
       }
-      if (!unlimitedEnabled) throw new Error('Dropshot 무제한 모드를 실제 ON 상태로 전환하지 못했습니다. 유료 크레딧 모드로는 자동 생성하지 않습니다.');
+      if (!unlimitedEnabled) throw new Error('Dropshot 계정에서 무제한 모드를 켤 수 없습니다. 드롭샷의 무제한 이용 권한을 확인해 주세요. 유료 크레딧 모드로는 자동 생성하지 않습니다.');
       onLog?.('🎛️ [Dropshot] 무제한 모드 ON 확인');
 
       controls = await inspectDropshotEditorControls(page);
       if (controls.imageCountDecreaseIndex < 0) {
         throw new Error('Dropshot 이미지 수량 컨트롤을 찾지 못했습니다. 사이트 UI 변경 여부를 확인해주세요.');
       }
-      const decreaseButton = page.locator(DROPSHOT_DECREASE_SELECTOR).nth(controls.imageCountDecreaseIndex);
-      const readCount = async (): Promise<number> => await page.evaluate(({ index, selector }: { index: number; selector: string }) => {
-        const buttons = Array.from(document.querySelectorAll(selector)) as HTMLButtonElement[];
-        const button = buttons[index];
-        const text = String(button?.parentElement?.innerText || '');
-        const match = text.match(/(\d+)\s*장/);
-        return match ? Number(match[1]) : 0;
-      }, { index: controls.imageCountDecreaseIndex, selector: DROPSHOT_DECREASE_SELECTOR });
-      let count = await readCount();
       let safety = 8;
-      while (count > 1 && safety-- > 0) {
-        await decreaseButton.click({ force: true, timeout: 5_000 });
+      while (controls.imageCount > 1 && safety-- > 0) {
+        const decreaseButton = page.locator(DROPSHOT_DECREASE_SELECTOR).nth(controls.imageCountDecreaseIndex);
+        await decreaseButton.click({ timeout: 5_000 });
         await wait(250);
-        count = await readCount();
+        controls = await inspectDropshotEditorControls(page);
       }
+      const count = controls.imageCount;
       if (count !== 1) throw new Error(`Dropshot 이미지 수량을 1장으로 설정하지 못했습니다 (현재 ${count || '알 수 없음'}장).`);
       onLog?.('🖼️ [Dropshot] 이미지 수량 1장 확인');
       return;
     } catch (error: any) {
       lastError = error;
+      if (isDropshotLoginUrl(page.url())) {
+        throw new Error('Dropshot 로그인이 만료되었습니다. [리더스 나노바나나 로그인]으로 다시 로그인해주세요.');
+      }
+      if (error?.message?.includes('유료 크레딧 모드')) break;
       if (attempt < 3) {
         const detail = await getDropshotEditorDiagnostics(page);
         onLog?.(`🔄 [Dropshot] 편집 보드 갱신 감지, 설정 재시도 (${attempt}/3): ${(error?.message || error).slice(0, 120)} | ${detail.slice(0, 220)}`);
@@ -735,7 +774,7 @@ export async function verifyDropshotGenerationSession(page: any): Promise<Dropsh
           return { authenticated: false, message: 'Dropshot 생성 권한 인증이 필요합니다. Google 또는 Kakao 로그인을 완료해주세요.' };
         }
         // 세션 API가 네트워크 오류로 불확실할 때만 쿠키를 보조 신호로 사용
-        if (await hasDropshotSessionCookie(page)) {
+        if (!probe.signedOut && await hasDropshotSessionCookie(page)) {
           return { authenticated: true, message: 'Dropshot 생성 권한 세션 확인 (세션 쿠키)' };
         }
         lastAnswerWasSignedOut = probe.signedOut === true;
@@ -923,8 +962,8 @@ async function fillDropshotPrompt(page: any, prompt: string): Promise<void> {
   throw new Error(`Dropshot 프롬프트 입력창을 찾지 못했습니다 (${diagnostics})`);
 }
 
-async function resolveDropshotGenerateControl(page: any): Promise<DropshotGenerateControlResult> {
-  return await page.evaluate(() => {
+export async function resolveDropshotGenerateControl(page: any, preflight = false): Promise<DropshotGenerateControlResult> {
+  return await page.evaluate((allowEmptyPrompt: boolean) => {
     const isVisible = (node: Element | null): boolean => {
       if (!node) return false;
       const rect = (node as HTMLElement).getBoundingClientRect?.();
@@ -958,13 +997,15 @@ async function resolveDropshotGenerateControl(page: any): Promise<DropshotGenera
     };
 
     const isBadButton = (button: HTMLButtonElement): boolean => {
-      const meta = actionMeta(button);
+      // Unlimited can also be a badge on the actual submit button.
+      const meta = button.type === 'submit' && /생성하기|generate/i.test(button.innerText)
+        ? actionMeta(button).replace(/무제한|unlimited/gi, '') : actionMeta(button);
       return /업로드|upload|reference|참조|삭제|remove|trash|취소|cancel|닫기|close|로그인|login|요금|결제|구독|플랜|plan|upgrade|무제한|unlimited|minus|plus|증가|감소|새\s*창|프롬프트\s*자동\s*완성|자동\s*완성|autocomplete|auto[\s_-]*complete|suggest(?:ion)?|추천|enhance/i.test(meta);
     };
 
     const findPrompt = (): Element | null => {
       const exact = document.querySelector('textarea[placeholder="어떤 장면을 만들고 싶나요?"]');
-      if (exact) return exact;
+      if (isVisible(exact)) return exact;
       const candidates = Array.from(document.querySelectorAll('textarea,[contenteditable="true"],[role="textbox"],[data-slate-editor="true"],.ProseMirror'));
       return candidates.find((node: any) => {
         const rect = node.getBoundingClientRect?.();
@@ -994,13 +1035,18 @@ async function resolveDropshotGenerateControl(page: any): Promise<DropshotGenera
     };
 
     const scoreButton = (button: HTMLButtonElement): number => {
-      if (!isVisible(button) || button.disabled || button.getAttribute('aria-disabled') === 'true') return -999;
+      if (!isVisible(button) || button.closest('[role="dialog"],[role="alertdialog"]')) return -999;
+      if (promptForm && !promptForm.contains(button) && button.form !== promptForm) return -999;
+      if (button.type !== 'submit' && /생성\s*개수|increase|decrease|만들고 싶나요/i.test(actionMeta(button))) return -999;
+      const empty = promptEl && !String((promptEl as HTMLTextAreaElement).value || promptEl.textContent || '').trim();
+      if (!(allowEmptyPrompt && empty && isPromptSubmit(button))
+        && (button.disabled || button.getAttribute('aria-disabled') === 'true')) return -999;
       if (isBadButton(button)) return -500;
       const explicit = hasExplicitGenerateIntent(button);
       const promptSubmit = isPromptSubmit(button);
       // Proximity and icons are only tie-breakers. They must never turn a
       // helper such as "프롬프트 자동완성" into a generation action.
-      if (!explicit && !promptSubmit) return -400;
+      if (!explicit && (!promptSubmit || promptForm!.querySelectorAll('button[type="submit"]').length > 1)) return -400;
       let score = explicit ? 180 : 0;
       if (promptSubmit) score += 140;
       if (button.querySelector('svg,img')) score += 12;
@@ -1028,6 +1074,12 @@ async function resolveDropshotGenerateControl(page: any): Promise<DropshotGenera
       .sort((a, b) => b.score - a.score);
     const best = candidates[0];
     if (best) {
+      // The compact submit button has a second line with the credit price in paid mode.
+      const price = best.button.innerText.match(/(?:생성(?:하기)?|generate|create)\s*(?:크레딧|credits?)?\s*([\d,]+)/i);
+      if ((price?.[1] && Number(price[1].replace(/,/g, '')) > 0)
+        || /[1-9][\d,]*\s*(?:크레딧|credits?)/i.test(best.button.innerText)) {
+        return { ready: false, clicked: false, detail: 'Dropshot 생성 버튼에 크레딧 비용이 표시되어 생성을 중단했습니다.' };
+      }
       const detail = `button score=${best.score} text="${buttonText(best.button).slice(0, 120)}"`;
       return {
         ready: true,
@@ -1048,7 +1100,7 @@ async function resolveDropshotGenerateControl(page: any): Promise<DropshotGenera
       detail: '실제 이미지 생성 버튼 후보를 찾지 못함',
       diagnostics,
     };
-  });
+  }, preflight);
 }
 
 async function clickDropshotGenerate(page: any): Promise<DropshotClickResult> {
@@ -1070,7 +1122,18 @@ async function clickDropshotGenerate(page: any): Promise<DropshotClickResult> {
 
   try {
     await button.scrollIntoViewIfNeeded?.().catch(() => {});
-    await button.click({ force: true, timeout: 5_000 });
+    const verified = await inspectDropshotEditorControls(page);
+    const current = await resolveDropshotGenerateControl(page);
+    if (!current.ready || current.buttonIndex !== control.buttonIndex || current.candidate !== control.candidate) {
+      return { clicked: false, detail: current.ready ? 'Dropshot 생성 버튼이 변경되었습니다.' : current.detail };
+    }
+    if (!verified.unlimitedEnabled || verified.imageCount !== 1 || !(verified.selectedNanoBananaPro || verified.selectedLite)
+      || !await button.evaluate((el: HTMLButtonElement, index: number) =>
+        document.querySelectorAll('button')[index] === el && !el.disabled && el.getAttribute('aria-disabled') !== 'true',
+      control.buttonIndex)) {
+      return { clicked: false, detail: 'Dropshot 모델·무제한 모드·수량 또는 생성 버튼이 바뀌어 생성을 중단했습니다.' };
+    }
+    await button.click({ timeout: 5_000 });
     return {
       ...control,
       clicked: true,
@@ -1368,6 +1431,7 @@ async function _ensurePageInternal(onLog?: (m: string) => void): Promise<any> {
 export interface DropshotResult {
   ok: boolean;
   dataUrl: string;
+  model?: string;
   error?: string;
 }
 
@@ -1411,30 +1475,12 @@ export async function checkDropshotLogin(options: { force?: boolean } = {}): Pro
       message: generationSession.message,
     };
 
-    // 구독 상태 — best-effort (확인 실패해도 loggedIn 정보는 살림)
-    // v3.8.386: 등급 조회 API는 실측상 전부 404다.
-    //   /api/user/subscription, /api/subscription, /api/user/plan,
-    //   /api/billing/subscription, /api/credits, /api/user  → 404 (2026-07-30 측정)
-    //   기존 코드는 존재하지도 않는 api.aistudio.dropshot.io/v1/user/subscription 을 두드렸고,
-    //   TypeError가 catch에 삼켜져 등급이 영원히 'unknown'이었다.
-    //   실제로 참인 신호는 보드의 "무제한 모드" 토글이다. 이 토글이 곧 무제한 생성 권한이며
-    //   makeDropshotImage가 생성 직전에 ON을 강제 확인하는 바로 그 컨트롤이라, 등급 API보다 정확하다.
+    // 표시만으로 이용 권한을 추정하지 않는다.
     const subscription: 'pro' | 'free' | 'unknown' = 'unknown';
     let subscriptionLabel = '';
     try {
-      const hasUnlimitedToggle = await page.evaluate((switchSelector: string) => {
-        const ancestorsContain = (node: Element | null, pattern: RegExp, limit: number): boolean => {
-          let current = node;
-          for (let depth = 0; depth < limit && current; depth += 1, current = current.parentElement) {
-            const text = String((current as HTMLElement).innerText || current.textContent || '');
-            if (pattern.test(text)) return true;
-          }
-          return false;
-        };
-        const switches = Array.from(document.querySelectorAll(switchSelector));
-        return switches.some((sw) => ancestorsContain(sw, /무제한\s*모드|unlimited\s*mode/i, 7));
-      }, DROPSHOT_SWITCH_SELECTOR);
-      if (hasUnlimitedToggle) subscriptionLabel = '무제한 모드 사용 가능';
+      const editor = await inspectDropshotEditorControls(page);
+      if (editor.unlimitedEnabled && (editor.selectedNanoBananaPro || editor.selectedLite)) subscriptionLabel = '무제한 모드 사용 가능';
     } catch { /* 토글 확인 실패해도 loggedIn 정보는 유효 */ }
 
     if (openedFresh) {
@@ -1470,6 +1516,14 @@ export async function checkDropshotLogin(options: { force?: boolean } = {}): Pro
 export async function verifyDropshotGenerationReady(
   options: { force?: boolean } = {},
 ): Promise<DropshotGenerationReadiness> {
+  // A readiness check now sets the model, switch and count. Never change
+  // them on the shared page in the middle of another generation.
+  const next = _generationChain.then(() => checkGenerationControls(options));
+  _generationChain = next.catch(() => undefined);
+  return next;
+}
+
+async function checkGenerationControls(options: { force?: boolean }): Promise<DropshotGenerationReadiness> {
   const login = await checkDropshotLogin({ force: options.force === true });
   if (!login.loggedIn) {
     return {
@@ -1497,10 +1551,16 @@ export async function verifyDropshotGenerationReady(
       };
     }
 
-    const control = await resolveDropshotGenerateControl(page);
+    await ensureDropshotControls(page);
+    const controls = await inspectDropshotEditorControls(page);
+    if (!controls.unlimitedEnabled || controls.imageCount !== 1 || !(controls.selectedLite || controls.selectedNanoBananaPro)) {
+      throw new Error('Dropshot 무제한 모드와 이미지 1장 설정을 확인하지 못했습니다.');
+    }
+    const control = await resolveDropshotGenerateControl(page, true);
     const status = withDropshotSubscriptionMeta({
       ...login,
       loggedIn: true,
+      subscriptionLabel: controls.selectedLite ? 'Nano Banana 2 Lite 무제한 모드' : 'Nano Banana Pro 무제한 모드',
       message: generationSession.message,
     });
     const readiness: DropshotGenerationReadiness = {
@@ -1593,7 +1653,6 @@ async function _loginDropshotInternal(): Promise<DropshotLoginResult> {
     //   신규: 최대 1.2초 내 감지, 총 대기 시간은 6분(300 * 1.2s)으로 유지
     let loggedIn = false;
     let userName: string | undefined;
-    let boardPage: any = null;
     // v3.8.773: the site does not leave the login address by itself after a sign-in (measured 2026-11-12), so the wait loop
     //   judges from the session (cookie / session API through the context) and opens the board on its own. See dropshotLoginWatch.ts.
     //   v3.8.755 still holds inside the watcher: a board address alone is not a login - the session API must name a user
@@ -1613,12 +1672,10 @@ async function _loginDropshotInternal(): Promise<DropshotLoginResult> {
         const tick = await watcher.tick();
         if (!tick.done) continue;
         loggedIn = true;
-        boardPage = tick.page;
         userName = tick.name || undefined;
         break;
       } catch { continue; }
     }
-    // v3.8.363: 이미 열린 board page로 즉시 generation ready 확인 → 별도 verify 왕복 제거
     if (loggedIn) {
       // v3.8.755: 예전엔 여기서 checkDropshotLogin 을 불렀다. 로그인 창이 같은 프로필을 쥐고 있어
       //   배경 브라우저가 못 떠서 늘 실패했고, 실패하면 무조건 "로그인 완료" 로 떨어졌다.
@@ -1629,26 +1686,6 @@ async function _loginDropshotInternal(): Promise<DropshotLoginResult> {
         message: '로그인 완료',
         subscription: 'unknown',
       });
-      try {
-        if (boardPage) {
-          const genSession = await verifyDropshotGenerationSession(boardPage);
-          if (genSession.authenticated) {
-            const control = await resolveDropshotGenerateControl(boardPage);
-            result.ready = control.ready;
-            result.generateControl = control.candidate || control.detail;
-            result.generationMessage = control.ready
-              ? 'Dropshot 로그인과 실제 이미지 생성 버튼을 확인했습니다.'
-              : control.detail;
-          } else {
-            result.ready = false;
-            result.generationMessage = genSession.message;
-          }
-        }
-      } catch (verifyErr: any) {
-        result.ready = false;
-        result.generationMessage = `생성 준비 확인 실패: ${verifyErr?.message || verifyErr}`;
-      }
-
       // v3.8.755: 이미지는 배경 브라우저가 만든다. 창을 닫고, 배경이 같은 로그인을 이어받는지 확인한다.
       await closeDropshotContext(context);
       context = null;
@@ -1665,7 +1702,11 @@ async function _loginDropshotInternal(): Promise<DropshotLoginResult> {
         _loginCheckCache = { ts: Date.now(), result: failed };
         return failed;
       }
-      const merged = withDropshotSubscriptionMeta({ ...result, ...background, message: '로그인 완료' });
+      const ready = await verifyDropshotGenerationReady();
+      const merged = withDropshotSubscriptionMeta({
+        ...result, ...background, ...ready, generationMessage: ready.message,
+        message: ready.loggedIn ? '로그인 완료' : ready.message || '로그인을 다시 확인해 주세요.',
+      });
       _loginCheckCache = { ts: Date.now(), result: merged };
       return merged;
     }
@@ -1762,6 +1803,7 @@ async function _makeDropshotImageInternal(
 
         // v3.7.1: 무제한 모드 토글 ON + 카운터 1로 자동 설정 (매 호출마다 idempotent)
         await ensureDropshotControls(page, onLog);
+        const model = (await inspectDropshotEditorControls(page)).selectedLite ? 'nano-banana-2-lite' : 'nano-banana-pro';
 
         // 2. 호출 전 DOM의 result 이미지 snapshot (이전 이미지 반복 캡처 방지)
         const beforeSrcs = await getDropshotImageSnapshot(page);
@@ -1776,16 +1818,13 @@ async function _makeDropshotImageInternal(
             if (f) buffers.push(f);
           }
           if (buffers.length > 0) {
-            // dropshot UI의 reference 업로드 input 찾기 — image-only + multiple input 우선
-            //   selector 우선순위:
-            //     1) data-dropzone-accept="image" + multiple — 다중 reference 슬롯
-            //     2) data-sentry-component="UploadImage" 내부 input
-            //     3) 첫 번째 image-accept file input
-            const fileInput = await page.$(
-              'input[type="file"][data-dropzone-accept="image"][multiple], ' +
-              '[data-sentry-component="UploadedImage"] input[type="file"], ' +
-              'input[type="file"][accept*="image"]'
-            );
+            // Hidden audio/video panels also accept images. Only use the active
+            // editor's file input, which can itself be visually hidden.
+            const editor = page.locator('form:visible').filter({ has: page.locator(DROPSHOT_DECREASE_SELECTOR) });
+            const root = await editor.count() === 1 ? editor : page.locator('body:not(:has(form))');
+            const inputs = root.locator('input[type="file"][data-dropzone-accept="image"], ' +
+              '[data-sentry-component="UploadedImage"] input[type="file"], input[type="file"][accept^="image"]');
+            const fileInput = await inputs.first().elementHandle({ timeout: 2500 }).catch(() => null);
             if (fileInput) {
               try {
                 await fileInput.setInputFiles(buffers);
@@ -1860,7 +1899,7 @@ async function _makeDropshotImageInternal(
 
         if (foundDataUrl) {
           onLog?.('✅ [Dropshot] 이미지 생성 완료');
-          return { ok: true, dataUrl: foundDataUrl };
+          return { ok: true, dataUrl: foundDataUrl, model };
         }
 
         const diagnostics = await getDropshotGenerationDiagnostics(page);
@@ -1870,6 +1909,7 @@ async function _makeDropshotImageInternal(
       } catch (e: any) {
         lastError = e.message || String(e);
         onLog?.(`❌ [Dropshot] 시도 ${attempt} 실패: ${lastError}`);
+        if (/유료 크레딧 모드|로그인이 만료|크레딧 비용/.test(lastError || '')) break;
         if (lastError && /Target closed|WebSocket|frame was detached|로그인 세션|board 진입|프롬프트 입력창|서버 에러|Timeout/i.test(lastError)) {
           await closeDropshotContext(cachedContext);
           cachedPage = null; cachedContext = null;

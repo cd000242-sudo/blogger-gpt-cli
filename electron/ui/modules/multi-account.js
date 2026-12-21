@@ -366,7 +366,7 @@ function imageEngineOptions(allowSame = false) {
     ['muse-image', 'Muse Image API · 약 14원/장'],
     ['nanobanana3', 'Nano Banana 3 (최신 · API)'],
     ['nanobanana2', 'Nano Banana 2.1'],
-    ['dropshot-nanobanana-pro', 'Leaders Nano Banana Pro'],
+    ['dropshot-nanobanana-pro', '리더스 나노바나나 무제한'],
     ['genspark-image', 'Genspark AI Image'],
     ['gptimage2', 'GPT 이미지 2'],
     ['deepinfra', 'DeepInfra'],
