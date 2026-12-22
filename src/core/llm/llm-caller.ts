@@ -194,7 +194,7 @@ const PROVIDERS: Record<string, LLMProviderConfig> = {
     name: 'Claude',
     provider: 'claude',
     endpoint: 'https://api.anthropic.com/v1/messages',
-    models: ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-haiku-4-5-20251001'],
+    models: ['claude-sonnet-5-5', 'claude-opus-5-6', 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-haiku-4-5-20251001'],
     timeout: 90_000,
     rateLimitPattern: /429|rate.*limit|overloaded/i,
     authErrorPattern: /401|403|unauthorized|forbidden|invalid.*key|authentication/i,
@@ -305,6 +305,7 @@ const FASTER_SIBLING: Record<string, Record<string, string>> = {
   },
   claude: {
     'claude-opus-5': 'claude-sonnet-5-5',
+    'claude-opus-5-6': 'claude-sonnet-5-5',
     'claude-opus-5-5': 'claude-sonnet-5-5',
   },
   perplexity: {

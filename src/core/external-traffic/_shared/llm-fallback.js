@@ -48,6 +48,7 @@ const MODEL_CHAINS = {
   claude: {
     'claude-haiku': ['claude-haiku-5-5', 'claude-sonnet-5-5'],
     'claude-sonnet': ['claude-sonnet-5-5', 'claude-haiku-5-5'],
+    'claude-opus-5-6': ['claude-opus-5-6', 'claude-sonnet-5-5'],
     'claude-opus': ['claude-opus-5-5', 'claude-sonnet-5-5'],
   },
   perplexity: {
@@ -98,7 +99,7 @@ function resolveCandidateModels(provider, params, defaults) {
   let requestedKey = requested.toLowerCase();
   if (provider === 'claude') {
     if (/^(?:claude-)?fable(?:-|$)/.test(requestedKey)) requestedKey = 'claude-sonnet';
-    else {
+    else if (!Object.prototype.hasOwnProperty.call(MODEL_CHAINS.claude, requestedKey)) {
       const family = requestedKey.match(/^(?:claude-)?(haiku|sonnet|opus)(?:$|-\d)/)?.[1];
       if (family) requestedKey = `claude-${family}`;
     }

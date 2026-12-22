@@ -78,6 +78,17 @@ describe('Claude workspace headers', () => {
 });
 
 describe('Claude transport', () => {
+  test('Opus 5.6 sends the selected model and workspace with always-on adaptive thinking', async () => {
+    process.env.PRIMARY_TEXT_MODEL = 'claude-opus-5-6';
+    savedSettings.claudeWorkspaceId = workspace;
+    expect(await callLLM('claude', '테스트')).toBe('완료');
+    expect(postMock).toHaveBeenCalledTimes(1);
+    const [, body, options] = postMock.mock.calls[0];
+    expect(body.model).toBe('claude-opus-5-6');
+    expect(options.headers['anthropic-workspace-id']).toBe(workspace);
+    for (const field of ['temperature', 'top_p', 'top_k', 'thinking']) expect(body).not.toHaveProperty(field);
+  });
+
   test.each(['haiku', 'sonnet', 'opus'])('%s 5.5 transmits workspace and omits deprecated sampling', async family => {
     process.env.PRIMARY_TEXT_MODEL = `claude-${family}`;
     savedSettings.claudeWorkspaceId = workspace;

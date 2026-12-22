@@ -36,6 +36,7 @@ export const AGENT_MODELS: Record<string, AgentModelChoice[]> = {
     AGENT_MODEL_DEFAULT,
     { value: 'claude-haiku-5-5', label: 'Haiku 5.5', note: '빠르고 가벼움 · 저비용' },
     { value: 'claude-sonnet-5-5', label: 'Sonnet 5.5', note: '품질과 속도의 균형' },
+    { value: 'claude-opus-5-6', label: 'Opus 5.6', note: '심층 분석 · 긴 글 작성' },
     { value: 'claude-opus-5-5', label: 'Opus 5.5', note: '고급 추론 · 복잡한 작업' },
   ],
   codex: [
@@ -70,6 +71,7 @@ export function normalizeAgentModel(provider: string, value: unknown): string {
   if (String(provider || '').toLowerCase() === 'claude') {
     // An old removed model must not fall back to CLI defaults that may still be expensive.
     if (/^(?:claude-)?fable(?:-|$)/i.test(wanted)) return 'claude-sonnet-5-5';
+    if (agentModelsFor(provider).some(m => m.value === wanted.toLowerCase())) return wanted.toLowerCase();
     const alias = wanted.match(/^(?:claude-)?(haiku|sonnet|opus)(?:$|-\d)/i)?.[1]?.toLowerCase();
     if (alias) wanted = `claude-${alias}-5-5`;
   }

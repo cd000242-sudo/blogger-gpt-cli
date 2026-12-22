@@ -7590,7 +7590,8 @@ async function updateAiModelStatus() {
       // Claude — persisted direct IDs are normalized to the stable UI values above.
       'claude-haiku': { label: 'Claude Haiku 5.5', short: 'Claude Haiku', emoji: '⚡', color: '#f97316' },
       'claude-sonnet': { label: 'Claude Sonnet 5.5', short: 'Claude Sonnet', emoji: '🟠', color: '#f97316' },
-      'claude-opus': { label: 'Claude Opus 5.5', short: 'Claude Opus', emoji: '💎', color: '#f97316' },
+      'claude-opus-5-6': { label: 'Claude Opus 5.6', short: 'Opus 5.6', emoji: '💎', color: '#f97316' },
+      'claude-opus': { label: 'Claude Opus 5.5', short: 'Opus 5.5', emoji: '💎', color: '#f97316' },
       // Perplexity
       'perplexity-sonar': { label: 'Perplexity Sonar Pro', short: 'Perplexity', emoji: '🔮', color: '#3b82f6' },
       'sonar-pro': { label: 'Perplexity Sonar Pro', short: 'Perplexity', emoji: '🔮', color: '#3b82f6' },

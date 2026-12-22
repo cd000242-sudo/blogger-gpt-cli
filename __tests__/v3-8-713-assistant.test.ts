@@ -153,9 +153,9 @@ describe('v3.8.713 AI 비서', () => {
   describe('v3.8.714 에이전트 안 모델 선택', () => {
     const { AGENT_MODELS, agentModelsFor, normalizeAgentModel, agentModelLabel } = require('../src/core/agent-models');
 
-    test('Claude 5.5 세 모델을 제공하고 제거된 Fable은 선택 목록에 없다', () => {
+    test('Opus 5.6과 Claude 5.5 세 모델을 제공하고 제거된 Fable은 선택 목록에 없다', () => {
       expect(agentModelsFor('claude').map((m: any) => m.value))
-        .toEqual(['', 'claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5']);
+        .toEqual(['', 'claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-6', 'claude-opus-5-5']);
       expect(agentModelsFor('claude').some((m: any) => /fable/i.test(m.value + m.label))).toBe(false);
       expect(agentModelsFor('codex').map((m: any) => m.value))
         .toEqual(['', 'gpt-6.1-terra', 'gpt-6.1-sol', 'gpt-6-astra', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna']);

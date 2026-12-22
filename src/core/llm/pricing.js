@@ -126,6 +126,17 @@ exports.TIER_MODELS = [
         usdPer1M: { input: 2, output: 10, source: 'https://platform.claude.com/docs/en/models/overview · 2026-10-14 확인 · Standard $2/$10 per MTok' },
     },
     {
+        value: 'claude-opus-5-6',
+        title: 'Claude Opus 5.6',
+        tier: '프리미엄',
+        description: 'Claude Opus 5.6 · 고급 추론 · 복잡한 글쓰기',
+        costKrw: 153,
+        provider: 'claude',
+        modelId: 'claude-opus-5-6',
+        fallback: ['claude-opus-5-6', 'claude-sonnet-5-5'],
+        usdPer1M: { input: 4, output: 20, source: 'https://platform.claude.com/docs/en/models/opus-5-6/overview · 2026-12-22 확인 · Standard $4/$20 per MTok' },
+    },
+    {
         value: 'claude-opus',
         title: 'Claude Opus 5.5',
         tier: '프리미엄',

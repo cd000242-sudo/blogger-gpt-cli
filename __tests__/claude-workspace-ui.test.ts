@@ -14,7 +14,7 @@ function uiHarness(saved: any = {}, env: any = {}) {
     claudeApiTestBtn: { disabled: false },
     claudeApiTestStatus: { textContent: '' },
   };
-  const radios = ['gemini-2.5-flash', 'claude-haiku', 'claude-sonnet', 'claude-opus'].map(value => ({ value, checked: false }));
+  const radios = ['gemini-2.5-flash', 'claude-haiku', 'claude-sonnet', 'claude-opus', 'claude-opus-5-6'].map(value => ({ value, checked: false }));
   const storage = { get: jest.fn(async () => saved), set: jest.fn(async (_key, value) => { saved = value; }) };
   const invoke = jest.fn(async () => ({ success: true, message: '연결 확인 완료' }));
   const saveEnv = jest.fn(async (payload) => { env = { ...env, ANTHROPIC_WORKSPACE_ID: payload.claudeWorkspaceId }; return { ok: true }; });
@@ -39,6 +39,7 @@ function uiHarness(saved: any = {}, env: any = {}) {
 describe('Claude 작업공간 설정과 5.5 선택 복원', () => {
   test.each([
     ['claude-fable-5', 'claude-sonnet'], ['claude-fable-5-1', 'claude-sonnet'],
+    ['claude-opus-5-6', 'claude-opus-5-6'], ['claude-opus-5-5', 'claude-opus'],
     ['claude-opus', 'claude-opus'], ['claude-opus-4-8', 'claude-opus'],
     ['claude-haiku-5-5', 'claude-haiku'], ['claude-sonnet-5-5', 'claude-sonnet'],
   ])('저장된 %s 선택은 %s 라디오로 복원된다', async (old, expected) => {
@@ -91,7 +92,9 @@ describe('Claude 작업공간 설정과 5.5 선택 복원', () => {
     expect(h.fields.claudeApiTestStatus.textContent).toContain('실패');
   });
 
-  test('현재 세 모델만 표시하며 작업공간 안내와 버튼이 실제 함수에 연결된다', () => {
+  test('Opus 5.6과 이전 모델을 표시하며 작업공간 안내와 버튼이 실제 함수에 연결된다', () => {
+    expect(html).toContain('value="claude-opus-5-6"');
+    expect(html).toContain('Claude Opus 5.6');
     expect(html).not.toContain('Fable');
     for (const family of ['Haiku', 'Sonnet', 'Opus']) expect(html).toContain(`Claude ${family} 5.5`);
     expect(html).toContain('id="claudeWorkspaceId"');
@@ -105,6 +108,7 @@ describe('Claude 작업공간 설정과 5.5 선택 복원', () => {
     const fn = braceBlock(source, 'export function normalizeAgentModelSelections').replace('export ', '');
     const normalize = new Function(`${fn}; return normalizeAgentModelSelections;`)();
     expect(normalize({ claude: 'claude-fable-5-1', codex: 'gpt-6-astra' })).toEqual({ claude: 'claude-sonnet-5-5', codex: 'gpt-6-astra' });
+    expect(normalize({ claude: 'claude-opus-5-6' }).claude).toBe('claude-opus-5-6');
     expect(normalize({ claude: 'claude-opus' }).claude).toBe('claude-opus-5-5');
     expect(source).toContain('return normalizeAgentModelSelections(saved)');
   });

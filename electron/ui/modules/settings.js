@@ -7,6 +7,7 @@ export function normalizeClaudeModelChoice(value) {
   if (/^claude-fable(?:-|$)/i.test(model)) return 'claude-sonnet';
   if (/^claude-haiku(?:-|$)/i.test(model)) return 'claude-haiku';
   if (/^claude-sonnet(?:-|$)/i.test(model)) return 'claude-sonnet';
+  if (model.toLowerCase() === 'claude-opus-5-6') return 'claude-opus-5-6';
   if (/^claude-opus(?:-|$)/i.test(model)) return 'claude-opus';
   return model;
 }
