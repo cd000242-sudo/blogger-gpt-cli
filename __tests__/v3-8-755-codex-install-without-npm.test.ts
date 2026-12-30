@@ -153,7 +153,7 @@ describe('v3.8.755 main.ts 배선', () => {
   });
 
   test('가져오기 실패 문구는 터미널이 아니라 앱 버튼으로 안내한다', () => {
-    const block = blockWithin("ipcMain.handle('agent-mode:import-system-login'", 'if (!fs.existsSync(primary))');
+    const block = blockWithin("ipcMain.handle('agent-mode:import-system-login'", "if (provider !== 'gemini' && !fs.existsSync(primary))");
     expect(block).not.toContain('터미널에서 먼저 로그인한 뒤');
     expect(block).toContain('설치하기] → [');
   });

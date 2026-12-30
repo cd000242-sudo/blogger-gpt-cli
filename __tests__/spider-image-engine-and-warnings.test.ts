@@ -94,9 +94,11 @@ describe('E.1 엔진 전달 — 화면 → payload → 핸들러 → dispatcher'
     expect(UI).toMatch(/const imageH2Engine = \(h2EngineSel && h2EngineSel\.value\) \|\| 'nanobanana2';/);
     expect(UI).toMatch(/\n\s+imageThumbnailEngine,\n\s+imageH2Engine,\n/);
   });
-  it('핸들러는 payload 값을 변환 없이 dispatcher 첫 인자로 넘긴다', () => {
-    expect(HANDLER).toMatch(/const thumbEngine = \(payload\.imageThumbnailEngine \|\| 'nanobanana2'\)\.toLowerCase\(\);/);
-    expect(HANDLER).toMatch(/const h2Engine = \(payload\.imageH2Engine \|\| 'nanobanana2'\)\.toLowerCase\(\);/);
+  // The one exception since v3.8.779: a Muse Code subscription run draws with Muse itself, unless images are switched off.
+  it('핸들러는 payload 값을 (Muse Code 구독 말고는) 변환 없이 dispatcher 첫 인자로 넘긴다', () => {
+    expect(HANDLER).toContain("const museImages = spiderEngine.mode === 'agent' && agentProvider === 'muse-code';");
+    expect(HANDLER).toContain("const thumbEngine = museImages && payload.imageThumbnailEngine !== 'none' ? 'muse-code-image' : (payload.imageThumbnailEngine || 'nanobanana2').toLowerCase();");
+    expect(HANDLER).toContain("const h2Engine = museImages && payload.imageH2Engine !== 'none' ? 'muse-code-image' : (payload.imageH2Engine || 'nanobanana2').toLowerCase();");
     expect(HANDLER).toMatch(/dispatchThumbnailGeneration\(\s*thumbEngine,/);
     expect(HANDLER).toMatch(/dispatchH2ImageGeneration\(\s*h2Engine,/);
     expect((HANDLER.match(/thumbEngine\s*=/g) || []).length).toBe(1);
