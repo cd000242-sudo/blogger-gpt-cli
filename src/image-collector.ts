@@ -12,6 +12,7 @@ import * as cheerio from 'cheerio';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { app } from 'electron';
+import { SEARCH_MAX_DISPLAY, searchLimitsApply, takeSearch } from './core/naver-search-limits';
 
 export interface CollectedImage {
   url: string;
@@ -107,10 +108,11 @@ export async function searchNaverImages(
   const { display = 20, filter = 'large', sort = 'sim' } = options;
   try {
     console.log(`[IMAGE-COLLECTOR] 🔍 네이버 이미지 검색: ${keyword}`);
+    if (!takeSearch(clientId)) return [];
     const response = await axios.get('https://openapi.naver.com/v1/search/image', {
       params: {
         query: keyword,
-        display,
+        display: searchLimitsApply() ? Math.min(display, SEARCH_MAX_DISPLAY) : display,
         filter,
         sort
       },

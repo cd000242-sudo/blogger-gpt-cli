@@ -6,6 +6,7 @@
 import { getNaverKeywordSearchVolumeSeparate } from './naver-datalab-api';
 // v3.8.554: 네이버 호출 단일 창구 (HUB 우선 + 자동 토스)
 import { naverSearch } from '../core/naver-search-client';
+import { docCountOf, searchLimitsApply } from '../core/naver-search-limits';
 import { searchNaverWithApi } from '../naver-crawler';
 import { EnvironmentManager } from './environment-manager';
 
@@ -99,7 +100,8 @@ export async function validateKeyword(
       
       // 검증 점수: 검색량이 높을수록, 문서수가 적당할수록 높은 점수
       const volumeScore = Math.min(100, (searchVolume / 100) * 10); // 검색량 점수
-      const competitionScore = documentCount < 100 ? 100 : 
+      const manyPosts = searchLimitsApply() && documentCount >= 200; // NAVER stops counting there from 2027-01-25
+      const competitionScore = manyPosts ? 40 : documentCount < 100 ? 100 : 
                                documentCount < 500 ? 80 :
                                documentCount < 1000 ? 60 : 40; // 경쟁 적을수록 높은 점수
       

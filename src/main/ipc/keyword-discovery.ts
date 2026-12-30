@@ -12,6 +12,7 @@ import { ipcMain } from 'electron';
 import { naverSearch } from '../core/naver-search-client';
 // v3.8.554: 네이버 호출 단일 창구 (HUB 우선 + 자동 토스)
 import { naverSearch } from '../../core/naver-search-client';
+import { docCountOf } from '../../core/naver-search-limits';
 import * as licenseManager from '../../utils/licenseManager';
 import { EnvironmentManager } from '../../utils/environment-manager';
 import { MDPEngine, MDPResult } from '../../utils/mdp-engine';
@@ -429,7 +430,7 @@ export function setupKeywordDiscoveryHandlers() {
                 // v3.8.554: 창구 경유
                 const response = await naverSearch('blog', { query: item.keyword, display: 1 }, { payload: { naverClientId, naverClientSecret } });
                 if (response.ok) {
-                  docCount = response.total;
+                  docCount = docCountOf(response);
                 }
               } catch (error) {
                 console.warn(`[KEYWORD-MASTER] 문서수 조회 실패 (${item.keyword}):`, error);
@@ -520,11 +521,11 @@ export function setupKeywordDiscoveryHandlers() {
           const keywordsWithData = await Promise.all(googleTrends.slice(0, 20).map(async (item) => {
             try {
               // v3.8.555: Google CSE 문서수 → 네이버 블로그 문서수 (CSE 종료 대응)
-              let docCount = 0;
+              let docCount: number | null = 0;
               try {
                 const res = await naverSearch('blog', { query: item.keyword, display: 1 },
                   { payload: { naverClientId, naverClientSecret } });
-                if (res.ok) docCount = res.total;
+                if (res.ok) docCount = docCountOf(res);
               } catch (error) {
                 console.warn(`[KEYWORD-MASTER] 문서수 조회 실패 (${item.keyword}):`, error);
               }
@@ -535,7 +536,7 @@ export function setupKeywordDiscoveryHandlers() {
               const estimatedSearchVolume = Math.max(1000, changeRateForCalc * 100);
 
               // 검색량/문서량 비율 계산 (낮을수록 황금 키워드)
-              const volumeToDocRatio = docCount > 0 && estimatedSearchVolume > 0
+              const volumeToDocRatio = docCount === null ? null : docCount > 0 && estimatedSearchVolume > 0
                 ? (estimatedSearchVolume / docCount)
                 : docCount > 0 ? 0 : 999999;
 
@@ -645,7 +646,7 @@ export function setupKeywordDiscoveryHandlers() {
                 try {
                   const res = await naverSearch('blog', { query: item.keyword, display: 1 },
                     { payload: { naverClientId, naverClientSecret } });
-                  if (res.ok) docCount = res.total;
+                  if (res.ok) docCount = docCountOf(res);
                 } catch (error) {
                   console.warn(`[KEYWORD-MASTER] 문서수 조회 실패 (${item.keyword}):`, error);
                 }

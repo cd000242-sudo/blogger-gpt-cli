@@ -6,6 +6,7 @@
 import { apiCache, cachedApiCall } from './api-cache';
 // v3.8.554: 네이버 호출 단일 창구 (HUB 우선 + 자동 토스)
 import { naverSearch, naverDatalabSearch } from '../core/naver-search-client';
+import { docCountOf } from '../core/naver-search-limits';
 import { ErrorHandler } from './error-handler';
 
 export interface NaverDatalabConfig {
@@ -491,7 +492,8 @@ export async function getBlogSearchFallback(
       return null;
     }
 
-    const total = res.total;
+    const total = docCountOf(res);
+    if (total === null) return null; // "200 or more" says nothing about how often it is searched
     
     // 블로그 검색 API는 정확한 검색량을 제공하지 않지만,
     // 문서수(total)를 기반으로 추정 검색량 계산
@@ -618,7 +620,7 @@ export async function getNaverKeywordSearchVolumeSeparate(
             return 0;
           }
 
-          const total = res.total;
+          const total = docCountOf(res) ?? 0; // 0 = not known, as for a failed search
           
           console.log(`[NAVER-VOLUME] ✅ 블로그 검색 API "${originalKeyword}": 문서수=${total}`);
           return total;

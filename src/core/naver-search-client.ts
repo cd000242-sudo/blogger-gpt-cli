@@ -21,6 +21,8 @@
  * (쇼핑·책·전문자료 검색은 2026-07-31 종료 — 어느 쪽으로도 되살릴 수 없다)
  */
 
+import { joinPages, planSearch, takeSearch } from './naver-search-limits';
+
 export type NaverSearchType = 'blog' | 'news' | 'webkr' | 'kin' | 'cafearticle' | 'encyc' | 'local' | 'image';
 
 export interface NaverCredentials {
@@ -294,13 +296,32 @@ export async function naverSearch<T = any>(
       }
     } catch { cacheKeyStr = ''; }
   }
-  const result = await naverSearchRaw<T>(type, params, options);
+  const result = await searchInPages<T>(type, params, options);
   recordCall(type, params, result);
   // 성공만 저장한다 — 429·타임아웃·오류의 [] 를 "오늘은 0건" 으로 굳히면 다음 실행까지 망친다
   if (cacheKeyStr && result.ok) {
     try { require('./naver-search-cache').writeCache(cacheKeyStr, result); } catch { /* 저장 실패는 검색을 막지 않는다 */ }
   }
   return result;
+}
+
+/** From 2027-01-25 one search may take up to three calls. A failed first page is a failed search; a later one only shortens the list. */
+async function searchInPages<T>(type: NaverSearchType, params: Record<string, any>, options: NaverCallOptions): Promise<NaverSearchResult<T>> {
+  const plan = planSearch(type, params);
+  if (plan.length === 1 && plan[0] === params) return naverSearchRaw<T>(type, params, options);
+  if (!plan.length) return { ok: true, items: [], total: 0, mode: resolveAllNaverCredentials(options.payload)[0]?.mode ?? 'none', status: 'EMPTY_VALID', attempts: 0 };
+  const first = await naverSearchRaw<T>(type, plan[0]!, options);
+  if (!first.ok) return first;
+  const pages: T[][] = [first.items];
+  let attempts = first.attempts ?? 1;
+  for (const page of plan.slice(1)) {
+    if (pages[pages.length - 1]!.length < Number(page['display'])) break;
+    const next = await naverSearchRaw<T>(type, page, options);
+    attempts += next.attempts ?? 1;
+    if (!next.ok) break;
+    pages.push(next.items);
+  }
+  return { ...first, items: joinPages(pages, params), attempts };
 }
 
 async function naverSearchRaw<T = any>(
@@ -325,6 +346,10 @@ async function naverSearchRaw<T = any>(
     for (;;) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 10000);
+      if (!takeSearch(cred.keyId)) {
+        clearTimeout(timer);
+        return { ok: false, items: [], total: 0, mode: cred.mode, error: '오늘 쓸 수 있는 네이버 검색을 다 썼습니다. 내일 다시 됩니다. (네이버 규정: 하루 5,000번)', status: 'RATE_LIMITED', statusCode: 429, attempts };
+      }
       attempts += 1;
       try {
         const res = await doFetch(buildNaverSearchUrl(type, params, cred), {

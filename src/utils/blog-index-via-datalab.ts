@@ -16,6 +16,7 @@
 import { EnvironmentManager } from './environment-manager';
 // v3.8.554: 네이버 호출 단일 창구 (HUB 우선 + 자동 토스)
 import { naverSearch } from '../core/naver-search-client';
+import { docCountOf } from '../core/naver-search-limits';
 
 export interface BlogIndexViaApiResult {
   blogId: string;
@@ -265,7 +266,8 @@ export class BlogIndexViaDatalab {
         return null;
       }
 
-      const total = res.total;
+      const total = docCountOf(res);
+      if (total === null) return null;
 
       console.log(`[BLOG-INDEX-API] 총 포스트 수: ${total.toLocaleString()}`);
       return total;
@@ -318,7 +320,8 @@ export class BlogIndexViaDatalab {
       }
       
       // total이 100보다 크면 추정 필요
-      const total = res.total;   // v3.8.554: 창구가 준 값
+      const total = docCountOf(res);   // v3.8.554: 창구가 준 값
+      if (total === null) return null;
       if (total > 100) {
         // 최근 포스트 비율 추정
         const recentRatio = recentCount / Math.min(items.length, 100);
@@ -347,7 +350,8 @@ export class BlogIndexViaDatalab {
         return null;
       }
 
-      const total = res.total;
+      const total = docCountOf(res);
+      if (total === null) return null;
 
       console.log(`[BLOG-INDEX-API] 검색 결과 수: ${total.toLocaleString()}`);
       return total;
@@ -1021,7 +1025,8 @@ export class BlogIndexViaDatalab {
       // 포스트 수와 검색 결과 수를 기반으로 참여도 추정
       // 더 많은 포스트와 검색 결과 = 더 높은 참여도
       const postCount = items.length;
-      const total = res.total;   // v3.8.554: 창구가 준 값
+      const total = docCountOf(res);   // v3.8.554: 창구가 준 값
+      if (total === null) return null;
       
       // 참여도 점수 계산 (0-100)
       const engagementScore = Math.min(100, (postCount / 10) * 50 + (Math.min(total, 10000) / 10000) * 50);
